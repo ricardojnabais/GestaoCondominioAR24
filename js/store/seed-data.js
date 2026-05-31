@@ -16,7 +16,7 @@ const ADMIN_EMAILS = [
 const TENANTS_SEED = [
   { id: 'cond_01', name: 'João Vaz',                fraction: 'R/C Esquerdo',  nif: '999999990', permilage: 79,  rentByYear: { '2026': 3200 }, email: '' },
   { id: 'cond_02', name: '*** ***',            fraction: 'R/C Direito',   nif: '999999990', permilage: 91,  rentByYear: { '2026': 3700 }, email: 'exemplo@example.com' },
-  { id: 'cond_03', name: '*** ***',         fraction: '1.º Esquerdo',  nif: '999999990', permilage: 119, rentByYear: { '2026': 4700 }, email: 'exemplo@example.com' },
+  { id: 'cond_03', name: '*** ***',         fraction: '1.º Esquerdo',  nif: '999999990', permilage: 119, rentByYear: { '2026': 4800 }, email: 'exemplo@example.com' },
   { id: 'cond_04', name: '*** ***',        fraction: '1.º Direito',   nif: '999999990', permilage: 87,  rentByYear: { '2026': 3600 }, email: 'exemplo@example.com' },
   { id: 'cond_05', name: '*** *** ***', fraction: '2.º Esquerdo',  nif: '999999990', permilage: 121, rentByYear: { '2026': 4900 }, email: 'exemplo@example.com' },
   { id: 'cond_06', name: '*** ***',      fraction: '2.º Direito',   nif: '999999990', permilage: 88,  rentByYear: { '2026': 3600 }, email: 'exemplo@example.com' },
@@ -45,7 +45,7 @@ const META_SEED = {
   nextNumberByYear: {
     '2024': 89,
     '2025': 147,
-    '2026': 56
+    '2026': 65
   },
   parametros: {
     inflacaoDefault: 0.10,
@@ -61,6 +61,8 @@ const RUBRICAS_SEED = [
   { id: 'rub_seguros',   nome: 'Allianz Seguros',   categoria: 'seguros',   fixa: true,  criadaEm: 1577836800000, terminadaEm: null },
   { id: 'rub_limpeza',   nome: 'Limpeza',           categoria: 'limpeza',   fixa: true,  criadaEm: 1577836800000, terminadaEm: null },
   { id: 'rub_banco',     nome: 'Despesas Bancárias',categoria: 'banco',     fixa: true,  criadaEm: 1577836800000, terminadaEm: null },
+  { id: 'rub_plano_schindler', nome: 'Plano Pagamento Schindler', categoria: 'manut', fixa: true, criadaEm: 1577836800000, terminadaEm: null },
+  { id: 'rub_intervencoes',    nome: 'Intervenções Condomínio',   categoria: 'obras', fixa: false, criadaEm: 1577836800000, terminadaEm: null },
   { id: 'rub_outras',    nome: 'Outras',            categoria: 'diversos',  fixa: false, criadaEm: 1577836800000, terminadaEm: null }
 ];
 
