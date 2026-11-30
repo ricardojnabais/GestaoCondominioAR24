@@ -119,6 +119,9 @@ export async function totalPorRubrica(ano) {
   const agg = {};
   for (const d of all) {
     if (d.cancelada) continue;
+    // v2.12 · o estorno (negativo) NÃO conta: o original cancelado já saiu da soma.
+    // Sem isto, cada despesa cancelada era subtraída a dobrar (igual ao bug corrigido em saldo-banco.js).
+    if (d.estornoDe || d.tipo === 'estorno') continue;
     if (!agg[d.rubricaId]) agg[d.rubricaId] = { nome: d.rubricaNome, total: 0 };
     agg[d.rubricaId].total += d.valor_centimos;
   }

@@ -44,11 +44,12 @@ import * as condominoDados from './ui/condomino/dados.js';
 import * as drawer from './ui/drawer.js';
 import * as authMod from './auth/local-auth.js';
 import * as adminDeclaracoes from './ui/admin/declaracoes.js';
+import * as adminReuniao from './ui/admin/reuniao.js';
 
 // ─── Bootstrap ────────────────────────────────────────────
 
 async function main() {
-  console.log('[app] Gestão do Condomínio AR24 · v2.11 · produção');
+  console.log('[app] Gestão do Condomínio AR24 · v2.12 · produção');
   console.log('[app] Backend: Firestore (Via B · login seguro + RGPD)');
 
   // 1. Montar SVG sprite (ícones disponíveis para toda a app)
@@ -112,6 +113,7 @@ async function main() {
   router.register('admin/notificacoes',    adminNotificacoes,    { requiresAuth: 'admin' });
   router.register('admin/despesas-mensal', adminDespesasMensal,  { requiresAuth: 'admin' });
   router.register('admin/em-aberto',       adminEmAberto,        { requiresAuth: 'admin' });
+  router.register('admin/reuniao',         adminReuniao,         { requiresAuth: 'admin' });  // v2.12
   router.register('admin/consultar',       adminRecibos,         { requiresAuth: 'admin' });  // alias
 
   router.register('condomino/comunicacoes', condominoComunicacoes, { requiresAuth: 'condomino' });
