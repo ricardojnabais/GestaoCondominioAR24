@@ -120,9 +120,13 @@ async function calcularExercicio(ano, tenants, prestacoes, planosMap, hoje) {
   for (const [k, lista] of Object.entries(porPlanoTenant)) {
     const [planoId, tenantId] = k.split('|');
     const plano = planosMap[planoId];
-    const devido = (plano.historico && permMap[tenantId] && plano.valorTotal_centimos)
+    let devido = (plano.historico && permMap[tenantId] && plano.valorTotal_centimos)
       ? Math.round(plano.valorTotal_centimos * permMap[tenantId] / 1000) : Infinity;
     lista.sort((a, b) => a.mesReferencia.localeCompare(b.mesReferencia));
+    // v2.14 · só limita quando o pago excede a quota em mais de 2 € (duplicados de importação);
+    // arredondamentos reais (ex.: 495,00 pagos para 494,69 devidos) contam por inteiro.
+    const totalPago = lista.reduce((s, p) => s + pagoPrestacao(p), 0);
+    if (totalPago <= devido + 200) devido = Infinity;
     let acum = 0, noAno = 0;
     for (const p of lista) {
       const antes = Math.min(acum, devido);
