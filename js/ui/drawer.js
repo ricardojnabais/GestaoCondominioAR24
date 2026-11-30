@@ -101,6 +101,7 @@ async function buildAdminItems() {
     { route: 'admin/analise',        icon: 'ic-dashboard',    label: 'Análise' },
     { route: 'admin/despesas-mensal',icon: 'ic-dashboard',    label: 'Mapa Mensal de Despesas' },
     { route: 'admin/orcamento',      icon: 'ic-quota-in',     label: 'Orçamento' },
+    { route: 'admin/reuniao',        icon: 'ic-calendar',     label: 'Preparação da Reunião' },
     { route: 'admin/comunicacoes',   icon: 'ic-chat',         label: 'Comunicações' },
     { route: 'admin/manutencao',     icon: 'ic-calendar',     label: 'Agenda' },
     { sep: true, label: 'Definições' },
