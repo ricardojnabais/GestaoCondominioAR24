@@ -105,16 +105,16 @@ export async function movimentosMensais(ano) {
     // Receitas: recibos do mês (data do recibo, não mesReferencia)
     // Recibos marcados "histórico/auditoria-only" são ignorados nesta análise
     const recs = (await store.queryDocs('receipts', { ano }))
-      .filter(r => !r.cancelado && !r.excluirDeContagem && r.data && r.data.startsWith(m));
+      .filter(r => !r.cancelado && !r.estornoDe && r.tipo !== 'estorno' && !r.excluirDeContagem && r.data && r.data.startsWith(m));
     const receitasMes = recs.reduce((s, r) => s + (r.valor_centimos || 0), 0);
 
     const outros = (await store.queryDocs('outrosRecebimentos', { ano }))
-      .filter(o => !o.cancelado && o.data && o.data.startsWith(m));
+      .filter(o => !o.cancelado && !o.estornoDe && o.data && o.data.startsWith(m));
     const outrosMes = outros.reduce((s, o) => s + (o.valor_centimos || 0), 0);
 
     // Despesas: pagamentos do mês
     const desp = (await store.queryDocs('pagamentosDespesa', { ano }))
-      .filter(d => !d.cancelada && d.data && d.data.startsWith(m));
+      .filter(d => !d.cancelada && !d.cancelado && !d.estornoDe && d.data && d.data.startsWith(m));
     const despesasMes = desp.reduce((s, d) => s + (d.valor_centimos || 0), 0);
 
     const totalReceitas = receitasMes + outrosMes;

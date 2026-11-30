@@ -25,6 +25,11 @@ function ehEstorno(m) {
   return m?.tipo === 'estorno' || !!m?.estornoDe;
 }
 
+/** v2.13 · as despesas marcam a anulação em `cancelada` (recibos/outros usam `cancelado`). */
+function ehCancelado(m) {
+  return !!(m?.cancelado || m?.cancelada);
+}
+
 /**
  * Calcula o saldo bancário previsto para o ano dado.
  * @param {string|number} year
@@ -52,12 +57,12 @@ export async function calcularSaldo(year) {
     // Tudo o que foi importado tem excluirDoSaldo=true · só contam emissões pós-go-live
     receiptsValidos = allReceipts.filter(r => !r.cancelado && !r.excluirDoSaldo && !ehEstorno(r));
     outrosValidos = allOutros.filter(o => !o.excluirDoSaldo && !ehEstorno(o));
-    despesasValidas = despesasAno.filter(d => !d.cancelado && !d.excluirDoSaldo && !ehEstorno(d));
+    despesasValidas = despesasAno.filter(d => !ehCancelado(d) && !d.excluirDoSaldo && !ehEstorno(d));
   } else {
     // Ano histórico ou futuro · cálculo tradicional (ignora flag)
     receiptsValidos = allReceipts.filter(r => !r.cancelado && !ehEstorno(r));
     outrosValidos = allOutros.filter(o => !ehEstorno(o));
-    despesasValidas = despesasAno.filter(d => !d.cancelado && !ehEstorno(d));
+    despesasValidas = despesasAno.filter(d => !ehCancelado(d) && !ehEstorno(d));
   }
 
   const totReceipts = receiptsValidos.reduce((s, r) => s + (r.valor_centimos || 0), 0);
