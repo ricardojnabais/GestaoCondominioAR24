@@ -6,7 +6,7 @@
  * Firestore (coleção 'avisosAtraso') como prova de que foi avisado.
  *
  * Só envia para condóminos:
- *   - com quotas em atraso (via em-aberto.quotasAtrasoAnoCorrente)
+ *   - com quotas em atraso (via em-aberto.quotasAtrasoTotal · v2.15 inclui anos anteriores)
  *   - COM email (quem não tem email é excluído · ex.: Sr. João Vaz)
  *
  * EmailJS · chaves públicas do lado do cliente (por design):
@@ -41,7 +41,7 @@ async function garantirEmailJS() {
  * @returns {Promise<Array>} [{ tenantId, nome, fracao, email, temEmail, totalEmFalta, valorFormatado }]
  */
 export async function listarParaAviso() {
-  const atrasos = await emAberto.quotasAtrasoAnoCorrente();
+  const atrasos = await emAberto.quotasAtrasoTotal();
   const tenants = await store.listDocs('tenants');
   const mapaTenant = {};
   tenants.forEach(t => { mapaTenant[t.id] = t; });

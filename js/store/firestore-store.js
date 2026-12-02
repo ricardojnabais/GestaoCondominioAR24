@@ -24,7 +24,12 @@ const FIRESTORE_COLLECTIONS = [
   'movimentosBPI',
   'comunicacoes',
   'orcamentos',
-  'manutencoes'
+  'manutencoes',
+  // v2.15 · faltavam: sem subscrição, o histórico de avisos/declarações ficava
+  // vazio após recarregar e o backup (exportAll) não as incluía.
+  // Só o ADMIN subscreve (o condómino não lê estas coleções).
+  'avisosAtraso',
+  'declaracoes'
 ];
 
 // ─── Bloco 3 · classificação das coleções para o CONDÓMINO ───────────────
@@ -205,6 +210,39 @@ export async function setDoc(col, data) {
   if (idx >= 0) items[idx] = { ...docData };
   else items.push({ ...docData });
   return { ...docData };
+}
+
+/**
+ * v2.15 · Incrementa ATOMICAMENTE um contador numérico dentro de um documento
+ * (transação Firestore) e devolve o valor ANTES do incremento.
+ * Ex.: incrementarContador('meta', 'config', ['nextNumberByYear', '2027'])
+ *  → 1 (e o campo passa a 2). Só toca nesse campo (não reescreve o doc inteiro),
+ *  por isso dois operadores a emitir ao mesmo tempo nunca recebem o mesmo número.
+ * O SDK é importado do mesmo URL do firebase-config.js (mesma instância).
+ */
+export async function incrementarContador(col, id, caminho, inicial = 1) {
+  await bootstrap();
+  const fs = await import('https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js');
+  const db = window.__firebase.db;
+  const ref = fs.doc(db, col, id);
+  const fieldPath = new fs.FieldPath(...caminho);
+  const atual = await fs.runTransaction(db, async (tx) => {
+    const snap = await tx.get(ref);
+    if (!snap.exists()) throw new Error(`Documento ${col}/${id} não existe.`);
+    let v = snap.data();
+    for (const k of caminho) v = (v && typeof v === 'object') ? v[k] : undefined;
+    const cur = (typeof v === 'number' && v > 0) ? v : inicial;
+    tx.update(ref, fieldPath, cur + 1);
+    return cur;
+  });
+  // Refletir já no cache local (o onSnapshot confirma a seguir)
+  const item = ensureCache(col).find(d => d.id === id);
+  if (item) {
+    let o = item;
+    for (const k of caminho.slice(0, -1)) { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; o = o[k]; }
+    o[caminho[caminho.length - 1]] = atual + 1;
+  }
+  return atual;
 }
 
 export async function deleteDoc(col, id) {

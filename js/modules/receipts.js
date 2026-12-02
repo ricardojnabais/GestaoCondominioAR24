@@ -13,6 +13,7 @@
 import * as store from '../store/local-store.js';
 import * as numeracao from './numeracao.js';
 import * as quotasLedger from './quotas-ledger.js';
+import * as exercicio from './exercicio.js';
 import * as prestacoes from './prestacoes.js';
 import { todayISO } from '../utils/format.js';
 
@@ -46,6 +47,7 @@ export async function emitir(data) {
 
   const dataRecibo = data.data || todayISO();
   const ano = dataRecibo.split('-')[0];
+  await exercicio.assertAberto(dataRecibo, 'emitir recibos');  // v2.15
 
   // Atribuir número sequencial
   const { numero, formatado } = await numeracao.nextReceiptNumber(ano);
@@ -178,6 +180,7 @@ export async function cancelar(receiptId, motivo) {
   const original = await store.getDoc('receipts', receiptId);
   if (!original) throw new Error('Recibo não encontrado.');
   if (original.cancelado) throw new Error('Recibo já estornado.');
+  await exercicio.assertAberto(original.data || original.ano, 'cancelar recibos');  // v2.15
 
   // Marcar o original
   original.cancelado = true;
@@ -320,6 +323,34 @@ export async function valorPagoNoMes(tenantId, mesRef) {
 }
 
 /**
+ * v2.15 · Regra de caixa para quotas pagas noutro ano.
+ * Um recibo conta no ano em que o dinheiro entra (data do recibo), mesmo que pague
+ * meses de outro ano. O ledger continua por mês de referência (para saber quem deve),
+ * por isso o relatório do exercício precisa deste ajuste:
+ *   anteriores_centimos       → quotas de anos ANTERIORES recebidas em `ano`  (somam a `ano`)
+ *   recebidasDepois_centimos  → quotas de `ano` recebidas em anos SEGUINTES   (saem de `ano`)
+ * Só meses com ledger (>= 2026); divisão por mês igual à do ledger.
+ */
+export async function ajusteCaixaQuotas(ano) {
+  const a = String(ano);
+  const todos = await store.listDocs('receipts');
+  let anteriores = 0, depois = 0;
+  for (const r of todos) {
+    if (r.tipo !== 'quota' || r.cancelado || r.estornoDe || r.excluirDeContagem || r.auditoria) continue;
+    const anoRec = String(r.ano || (r.data || '').slice(0, 4));
+    const meses = (r.mesReferencia || []).filter(m => quotasLedger.anoTemLedger(m.slice(0, 4)));
+    if (!meses.length) continue;
+    const porMes = Math.round(quotaCobertaPorRecibo(r) / meses.length);
+    for (const m of meses) {
+      const anoMes = m.slice(0, 4);
+      if (anoRec === a && anoMes < a) anteriores += porMes;
+      if (anoMes === a && anoRec > a) depois += porMes;
+    }
+  }
+  return { anteriores_centimos: anteriores, recebidasDepois_centimos: depois };
+}
+
+/**
  * Calcula o saldo a favor de um condómino (saldo do balde).
  *   saldo = Σ(excesso) − Σ(saldoUsado) sobre recibos válidos
  * Valor positivo = condómino tem saldo a favor (créditos).
@@ -358,6 +389,7 @@ export async function emitirRecebimento(data) {
 
   const dataRecibo = data.data || todayISO();
   const ano = dataRecibo.split('-')[0];
+  await exercicio.assertAberto(dataRecibo, 'emitir recibos');  // v2.15
   const { numero, formatado } = await numeracao.nextReceiptNumber(ano);
 
   const doc = {

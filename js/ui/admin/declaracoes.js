@@ -130,7 +130,8 @@ async function montarForm(tenantId) {
   // Detetar dívidas via em-aberto
   let emFalta = 0;
   try {
-    const atrasos = await emAberto.quotasAtrasoAnoCorrente();
+    // v2.15 · inclui quotas em falta de anos anteriores (ex.: dezembro 2026 em janeiro 2027)
+    const atrasos = await emAberto.quotasAtrasoTotal();
     const meu = atrasos.find(a => a.tenantId === tenantId);
     emFalta = meu ? meu.totalEmFalta : 0;
   } catch (e) { emFalta = 0; }
@@ -309,12 +310,8 @@ async function gerar(formEl) {
 
 /** Contador próprio das declarações (meta.nextDeclByYear). */
 async function proximoNumeroDeclaracao(ano) {
-  const meta = await store.getDoc('meta', 'config');
-  if (!meta.nextDeclByYear) meta.nextDeclByYear = {};
-  const atual = meta.nextDeclByYear[ano] || 1;
-  meta.nextDeclByYear[ano] = atual + 1;
-  await store.setDoc('meta', meta);
-  return atual;
+  // v2.15 · transação atómica (reinicia em 1 em cada ano novo: 001/2027)
+  return store.incrementarContador('meta', 'config', ['nextDeclByYear', String(ano)], 1);
 }
 
 // ─────────────── HISTÓRICO ───────────────

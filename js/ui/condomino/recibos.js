@@ -5,6 +5,7 @@
  * Filtro por ano. Clique abre detalhe (modal simples) com download PDF.
  */
 
+import * as exercicio from '../../modules/exercicio.js';
 import * as auth from '../../auth/local-auth.js';
 import * as router from '../router.js';
 import * as receipts from '../../modules/receipts.js';
@@ -24,6 +25,7 @@ export async function render(container) {
     return;
   }
 
+  const anoOpts = await exercicio.opcoesAnoHTML(state.ano, { todos: true });  // v2.15 · anos dinâmicos
   container.innerHTML = `
     <div class="app">
       <header class="header">
@@ -48,11 +50,7 @@ export async function render(container) {
             </div>
             <div style="margin-left:auto">
               <select id="f-ano" class="ano-select">
-                <option value="todos" ${state.ano === 'todos' ? 'selected' : ''}>Todos</option>
-                <option value="2024" ${state.ano === '2024' ? 'selected' : ''}>2024</option>
-                <option value="2025" ${state.ano === '2025' ? 'selected' : ''}>2025</option>
-                <option value="2026" ${state.ano === '2026' ? 'selected' : ''}>2026</option>
-                <option value="2027" ${state.ano === '2027' ? 'selected' : ''}>2027</option>
+                ${anoOpts}
               </select>
             </div>
           </div>

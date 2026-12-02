@@ -38,11 +38,24 @@ function ehCancelado(m) {
 export async function calcularSaldo(year) {
   const yearStr = String(year);
   const meta = await store.getDoc('meta', 'config');
-  const saldoInicial = (meta?.saldoInicial?.[yearStr]) || 0;
   const saldoConhecido = meta?.saldoConhecido || null;
   const dataInicio = meta?.dataInicioGestao || null;
   const anoMarco = dataInicio ? dataInicio.slice(0, 4) : null;
   const ehAnoMarco = (anoMarco === yearStr);
+
+  // v2.15 · saldo inicial transitado. Se o ano não tem saldo inicial gravado
+  // (o Fecho de Exercício grava-o) e é posterior ao ano do marco de gestão,
+  // usa o saldo final calculado do ano anterior. Evita que 2027 arranque a 0 €.
+  let saldoInicial = meta?.saldoInicial?.[yearStr];
+  let saldoInicialEstimado = false;
+  if (saldoInicial === undefined || saldoInicial === null) {
+    if (anoMarco && Number(yearStr) > Number(anoMarco)) {
+      saldoInicial = (await calcularSaldo(Number(yearStr) - 1)).saldo;
+      saldoInicialEstimado = true;
+    } else {
+      saldoInicial = 0;
+    }
+  }
 
   // Carregar dados
   const allReceipts = await store.queryDocs('receipts', { ano: yearStr });
@@ -83,6 +96,7 @@ export async function calcularSaldo(year) {
     receitas,
     despesas: totDespesas,
     saldoInicial,
+    saldoInicialEstimado,   // v2.15 · true = transitado do ano anterior (ainda sem Fecho de Exercício)
     saldoConhecido,
     diferenca,
     marco: ehAnoMarco ? { dataInicio, ano: anoMarco } : null
