@@ -102,6 +102,11 @@ async function calcularExercicio(ano, tenants, prestacoes, planosMap, hoje) {
   for (const t of tenants) {
     for (const m of meses) quotasRecebidas += await receipts.valorPagoNoMes(t.id, m);
   }
+  // v2.15 · regra de caixa: quotas deste ano pagas em anos seguintes saem deste exercício;
+  // quotas de anos anteriores pagas este ano entram numa linha própria.
+  const ajCaixa = await receipts.ajusteCaixaQuotas(anoStr);
+  quotasRecebidas -= ajCaixa.recebidasDepois_centimos;
+  const quotasAnteriores = ajCaixa.anteriores_centimos;
 
   // Quotas extraordinárias (prestações) recebidas com mês de referência no ano.
   // Planos históricos (importados do Excel): o pago acumulado por fração é limitado
@@ -208,9 +213,10 @@ async function calcularExercicio(ano, tenants, prestacoes, planosMap, hoje) {
     });
   }
 
-  const receitasReais = quotasRecebidas + totalExtra + totalOutros;
+  const receitasReais = quotasRecebidas + quotasAnteriores + totalExtra + totalOutros;
   const linhasReceita = [
     { nome: 'Quotas ordinárias', orcado_centimos: tot?.valorAnualQuotas || 0, real_centimos: quotasRecebidas },
+    ...(quotasAnteriores ? [{ nome: 'Quotas de anos anteriores (recebidas neste ano)', orcado_centimos: null, real_centimos: quotasAnteriores }] : []),
     { nome: 'Quotas extraordinárias (planos)', orcado_centimos: null, real_centimos: totalExtra },
     { nome: 'Outras receitas', orcado_centimos: tot?.outrasReceitas || 0, real_centimos: totalOutros },
   ];
@@ -231,6 +237,7 @@ async function calcularExercicio(ano, tenants, prestacoes, planosMap, hoje) {
     } : null,
     receitas: {
       quotas_centimos: quotasRecebidas,
+      quotasAnteriores_centimos: quotasAnteriores,   // v2.15
       extraordinarias, extra_centimos: totalExtra, extraTemHistorico,
       outros, outros_centimos: totalOutros,
       total_centimos: receitasReais,

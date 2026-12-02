@@ -9,6 +9,7 @@
  * Para cada linha calcula-se o saldo acumulado após o movimento.
  */
 
+import * as exercicio from '../../modules/exercicio.js';
 import * as store from '../../store/local-store.js';
 import * as saldoBanco from '../../modules/saldo-banco.js';
 import * as router from '../router.js';
@@ -26,6 +27,7 @@ let containerRef = null;
 export async function render(container) {
   containerRef = container;
 
+  const anoOpts = await exercicio.opcoesAnoHTML(state.ano);  // v2.15 · anos dinâmicos
   container.innerHTML = `
     <div class="app">
       <header class="header">
@@ -57,9 +59,7 @@ export async function render(container) {
           <div class="filter-group">
             <label>Ano</label>
             <select id="f-ano">
-              <option value="2024" ${state.ano === '2024' ? 'selected' : ''}>2024</option>
-              <option value="2025" ${state.ano === '2025' ? 'selected' : ''}>2025</option>
-              <option value="2026" ${state.ano === '2026' ? 'selected' : ''}>2026</option>
+              ${anoOpts}
             </select>
           </div>
           <div class="filter-group">
@@ -88,7 +88,7 @@ export async function render(container) {
 
 async function renderAll() {
   const ano = state.ano;
-  const { saldo, receitas, despesas, saldoInicial, saldoConhecido, diferenca, marco } = await saldoBanco.calcularSaldo(ano);
+  const { saldo, receitas, despesas, saldoInicial, saldoInicialEstimado, saldoConhecido, diferenca, marco } = await saldoBanco.calcularSaldo(ano);
 
   // Bloco superior · saldo real BPI + saldo calculado + diferença
   const saldoConhecidoHtml = saldoConhecido ? `
@@ -131,7 +131,7 @@ async function renderAll() {
       <div class="bs-lbl">Saldo Calculado · ${ano}${marco ? ` · desde ${formatDate(marco.dataInicio)}` : ''}</div>
       <div class="bs-value">${formatMoney(saldo)}</div>
       <div class="bs-formula">
-        <span title="${marco ? `Saldo inicial à data ${formatDate(marco.dataInicio)}` : 'Saldo inicial'}">${formatMoney(saldoInicial)}</span>
+        <span title="${marco ? `Saldo inicial à data ${formatDate(marco.dataInicio)}` : 'Saldo inicial'}">${formatMoney(saldoInicial)}${saldoInicialEstimado ? ' <small title="Transitado do saldo calculado do ano anterior · fica definitivo no Fecho de Exercício" style="color:#b45309">(provisório)</small>' : ''}</span>
         <span class="op">+</span>
         <span class="rec" title="${marco ? 'Receitas após o marco' : 'Receitas'}">${formatMoney(receitas)}</span>
         <span class="op">−</span>
@@ -340,7 +340,15 @@ function abrirModalSaldoReal(atual) {
       return;
     }
     try {
-      await saldoBanco.setSaldoConhecido({ data, contaOrdem_centimos: co, contaPoupanca_centimos: poup, notas });
+      // v2.15 · corrigido: chamava setSaldoConhecido (não existe) → erro ao guardar.
+      await saldoBanco.atualizarSaldoConhecido({
+        dataISO: data,
+        total_centimos: co,   // comparável com o saldo calculado: só a Conta à Ordem (poupança = reserva, como no resto da app)
+        contaOrdem_centimos: co,
+        contaPoupanca_centimos: poup,
+        fonte: 'manual',
+        notas,
+      });
       close();
       await renderAll();
     } catch (e) {

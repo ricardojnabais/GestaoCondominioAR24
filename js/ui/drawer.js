@@ -102,6 +102,7 @@ async function buildAdminItems() {
     { route: 'admin/despesas-mensal',icon: 'ic-dashboard',    label: 'Mapa Mensal de Despesas' },
     { route: 'admin/orcamento',      icon: 'ic-quota-in',     label: 'Orçamento' },
     { route: 'admin/reuniao',        icon: 'ic-calendar',     label: 'Preparação da Reunião' },
+    { route: 'admin/fecho',          icon: 'ic-calendar',     label: 'Fecho de Exercício' },   // v2.15
     { route: 'admin/comunicacoes',   icon: 'ic-chat',         label: 'Comunicações' },
     { route: 'admin/manutencao',     icon: 'ic-calendar',     label: 'Agenda' },
     { sep: true, label: 'Definições' },

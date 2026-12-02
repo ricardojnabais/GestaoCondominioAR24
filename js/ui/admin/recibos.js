@@ -5,6 +5,7 @@
  * Permite consultar histórico, abrir detalhe, e (em breve) emitir PDF.
  */
 
+import * as exercicio from '../../modules/exercicio.js';
 import * as receipts from '../../modules/receipts.js';
 import * as store from '../../store/local-store.js';
 import * as router from '../router.js';
@@ -119,10 +120,7 @@ async function renderFilters() {
     `<option value="${t.id}" ${state.tenantId === t.id ? 'selected' : ''}>${t.fraction} · ${t.name}</option>`
   ).join('');
 
-  const yearOpts = '<option value="todos"' + (state.ano === 'todos' ? ' selected' : '') + '>Todos</option>' +
-    ['2024', '2025', '2026'].map(y =>
-      `<option value="${y}" ${state.ano === y ? 'selected' : ''}>${y}</option>`
-    ).join('');
+  const yearOpts = await exercicio.opcoesAnoHTML(state.ano, { todos: true });  // v2.15
 
   const html = `
     <div class="filter-group">

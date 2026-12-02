@@ -10,6 +10,7 @@
  */
 
 import * as store from '../store/local-store.js';
+import * as exercicio from './exercicio.js';
 import { todayISO } from '../utils/format.js';
 
 /**
@@ -34,6 +35,7 @@ export async function registar(data, operatorName) {
 
   const dataDespesa = data.data || todayISO();
   const ano = dataDespesa.split('-')[0];
+  await exercicio.assertAberto(dataDespesa, 'registar despesas');  // v2.15
 
   const doc = {
     rubricaId: data.rubricaId,
@@ -62,6 +64,7 @@ export async function cancelar(despesaId, motivo, operatorName) {
   if (!original) throw new Error('Despesa não encontrada.');
   if (original.cancelada) throw new Error('Despesa já cancelada.');
   if (original.estornoDe) throw new Error('Não é possível cancelar um estorno.');
+  await exercicio.assertAberto(original.data || original.ano, 'cancelar despesas');  // v2.15
 
   // Marcar original
   original.cancelada = true;

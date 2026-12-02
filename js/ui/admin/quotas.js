@@ -11,6 +11,8 @@
  * dividindo proporcionalmente quando o recibo cobre múltiplos meses.
  */
 
+import * as emAberto from '../../modules/em-aberto.js';
+import * as exercicio from '../../modules/exercicio.js';
 import * as store from '../../store/local-store.js';
 import * as receipts from '../../modules/receipts.js';
 import * as quotasLedger from '../../modules/quotas-ledger.js';
@@ -31,6 +33,7 @@ let containerRef = null;
 export async function render(container) {
   containerRef = container;
 
+  const anoOpts = await exercicio.opcoesAnoHTML(state.ano);  // v2.15 · anos dinâmicos
   container.innerHTML = `
     <div class="app">
       <header class="header">
@@ -63,9 +66,7 @@ export async function render(container) {
           <div class="filter-group">
             <label>Ano</label>
             <select id="f-ano">
-              <option value="2024" ${state.ano === '2024' ? 'selected' : ''}>2024</option>
-              <option value="2025" ${state.ano === '2025' ? 'selected' : ''}>2025</option>
-              <option value="2026" ${state.ano === '2026' ? 'selected' : ''}>2026</option>
+              ${anoOpts}
             </select>
           </div>
           <div class="filter-group filter-legend">
@@ -258,9 +259,14 @@ async function eliminarPagamento({ tenantId, mes, nome, pago }) {
 
   if (!confirm(`Eliminar o pagamento de ${formatMoney(pago)} de ${nome} em ${mesNome}?\n\nO mês volta a ficar EM ABERTO na conta corrente.`)) return;
 
-  // Só 2026 tem ledger explícito · outros anos são derivados dos recibos
-  if (ano !== quotasLedger.ANO) {
-    alert('Só é possível eliminar pagamentos de 2026 por aqui.\nPara outros anos, cancela o recibo correspondente na página Recibos.');
+  // v2.15 · anos com ledger (2026+) e exercício aberto. Anos anteriores a 2026
+  // são derivados dos recibos · aí cancela-se o recibo na página Recibos.
+  if (!quotasLedger.anoTemLedger(ano)) {
+    alert(`Só é possível eliminar pagamentos de ${quotasLedger.ANO_LEDGER_MIN} em diante por aqui.\nPara anos anteriores, cancela o recibo correspondente na página Recibos.`);
+    return;
+  }
+  if (await exercicio.isFechado(ano)) {
+    alert(`O exercício ${ano} está fechado (só consulta).\nPara corrigir, reabre-o em Fecho de Exercício.`);
     return;
   }
 
@@ -311,11 +317,10 @@ function escapeAttr(s) {
 }
 
 async function renderDividasArrastadas(ano) {
-  const config = await store.getDoc('meta', 'config');
-  const dividas = config?.dividasAnoAnterior?.[ano];
-  if (!dividas || Object.keys(dividas).length === 0) return '';
+  // v2.15 · explícitas (meta.config) + calculadas dos ledgers de anos anteriores
+  const itens = await emAberto.dividasArrastadas(Number(ano));
+  if (!itens.length) return '';
 
-  const itens = Object.values(dividas);
   const total = itens.reduce((s, d) => s + (d.valor_centimos || 0), 0);
 
   return `
@@ -329,7 +334,7 @@ async function renderDividasArrastadas(ano) {
         ${itens.map(d => `
           <div class="dab-item">
             <span class="dab-tenant">${d.fraction} · ${d.tenantName}</span>
-            <span class="dab-origem">${d.origem}</span>
+            <span class="dab-origem">${d.origem}${d.detalhe ? ' · ' + d.detalhe : ''}</span>
             <span class="dab-valor neg">${formatMoney(d.valor_centimos)}</span>
           </div>
         `).join('')}
