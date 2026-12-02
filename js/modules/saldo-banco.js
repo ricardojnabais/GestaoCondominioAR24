@@ -59,7 +59,8 @@ export async function calcularSaldo(year) {
 
   // Carregar dados
   const allReceipts = await store.queryDocs('receipts', { ano: yearStr });
-  const allOutros = await store.queryDocs('outrosRecebimentos', { ano: yearStr });
+  // v2.15 · entradas "espelho" de um recibo não contam no saldo (o recibo é que conta)
+  const allOutros = (await store.queryDocs('outrosRecebimentos', { ano: yearStr })).filter(o => !o.espelhoDeRecibo);
   const todasDespesas = await store.listDocs('pagamentosDespesa');
   const despesasAno = todasDespesas.filter(d => d.data && d.data.startsWith(yearStr));
 

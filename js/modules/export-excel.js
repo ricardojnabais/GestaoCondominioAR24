@@ -491,6 +491,7 @@ async function addFolhaBanco(wb, ano) {
   const recs = (await store.queryDocs('receipts', { ano }))
     .map(r => ({ data: r.data, descricao: r.descricao, valor: r.valor_centimos, tipo: r.cancelado ? 'CANCELADO · Recibo' : (r.estornoDe ? 'Estorno' : 'Recibo'), origem: `${r.fraction || ''} ${r.tenantName || ''}`.trim() }));
   const outros = (await store.queryDocs('outrosRecebimentos', { ano }))
+    .filter(o => !o.espelhoDeRecibo)   // v2.15 · o espelho não é movimento bancário (o recibo já aparece)
     .map(o => ({ data: o.data, descricao: o.descricao, valor: o.valor_centimos, tipo: o.cancelado ? 'CANCELADO · Outro' : 'Outro Recebimento', origem: o.origem || '' }));
   const desps = (await store.queryDocs('pagamentosDespesa', { ano }))
     .map(d => ({ data: d.data, descricao: d.descricao, valor: d.estornoDe ? Math.abs(d.valor_centimos) : -Math.abs(d.valor_centimos), tipo: d.cancelada ? 'ANULADO · Despesa' : (d.estornoDe ? 'Estorno Despesa (reposição)' : 'Despesa'), origem: d.fornecedor || '' }));

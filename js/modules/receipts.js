@@ -181,6 +181,16 @@ export async function cancelar(receiptId, motivo) {
   if (!original) throw new Error('Recibo não encontrado.');
   if (original.cancelado) throw new Error('Recibo já estornado.');
   await exercicio.assertAberto(original.data || original.ano, 'cancelar recibos');  // v2.15
+  // v2.15 · se o recibo tem uma entrada espelho em Outros Recebimentos, cancela-a também
+  if (original.outroRecebimentoId) {
+    const esp = await store.getDoc('outrosRecebimentos', original.outroRecebimentoId);
+    if (esp && esp.espelhoDeRecibo && !esp.cancelado) {
+      esp.cancelado = true;
+      esp.canceladoEm = Date.now();
+      esp.motivoCancelamento = `Recibo ${original.recibo_numero} cancelado`;
+      await store.setDoc('outrosRecebimentos', esp);
+    }
+  }
 
   // Marcar o original
   original.cancelado = true;

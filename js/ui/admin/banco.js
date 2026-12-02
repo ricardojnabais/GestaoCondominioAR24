@@ -163,7 +163,7 @@ async function renderAll() {
     cancelado: r.cancelado
   }));
 
-  const outros = (await store.queryDocs('outrosRecebimentos', { ano })).filter(filtroMarco).map(o => ({
+  const outros = (await store.queryDocs('outrosRecebimentos', { ano })).filter(o => !o.espelhoDeRecibo).filter(filtroMarco).map(o => ({
     id: 'o-' + o.id,
     data: o.data,
     descricao: o.descricao,
