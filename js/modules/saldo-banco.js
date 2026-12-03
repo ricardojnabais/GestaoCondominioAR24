@@ -35,8 +35,10 @@ function ehCancelado(m) {
  * @param {string|number} year
  * @returns {Promise<{saldo, receitas, despesas, saldoInicial, saldoConhecido, diferenca, marco}>}
  */
-export async function calcularSaldo(year) {
+export async function calcularSaldo(year, opts = {}) {
   const yearStr = String(year);
+  // v2.17 · opts.ateData ('YYYY-MM-DD'): saldo no fim desse dia (para a evolução mensal do Início)
+  const ateData = opts.ateData || null;
   const meta = await store.getDoc('meta', 'config');
   const saldoConhecido = meta?.saldoConhecido || null;
   const dataInicio = meta?.dataInicioGestao || null;
@@ -77,6 +79,13 @@ export async function calcularSaldo(year) {
     receiptsValidos = allReceipts.filter(r => !r.cancelado && !ehEstorno(r));
     outrosValidos = allOutros.filter(o => !ehEstorno(o));
     despesasValidas = despesasAno.filter(d => !ehCancelado(d) && !ehEstorno(d));
+  }
+
+  if (ateData) {
+    const ate = (m) => (m.data || '') <= ateData;
+    receiptsValidos = receiptsValidos.filter(ate);
+    outrosValidos = outrosValidos.filter(ate);
+    despesasValidas = despesasValidas.filter(ate);
   }
 
   const totReceipts = receiptsValidos.reduce((s, r) => s + (r.valor_centimos || 0), 0);
@@ -157,4 +166,26 @@ export async function marcarInicioGestao(dataISO, saldoInicial_centimos) {
       await store.setDoc('outrosRecebimentos', o);
     }
   }
+}
+
+/**
+ * v2.17 · Saldo no fim de cada mês, dos últimos `n` meses até ao mês corrente.
+ * Começa no mês de início de gestão (antes disso não há saldo fiável na app).
+ * @returns {Promise<Array<{mes:'YYYY-MM', saldo_centimos:number}>>}
+ */
+export async function evolucaoMensal(n = 12) {
+  const meta = await store.getDoc('meta', 'config');
+  const inicio = (meta?.dataInicioGestao || '').slice(0, 7) || null;
+  const hoje = new Date();
+  const out = [];
+  for (let i = n - 1; i >= 0; i--) {
+    const d = new Date(hoje.getFullYear(), hoje.getMonth() - i, 1);
+    const mes = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+    if (inicio && mes < inicio) continue;
+    const ultimo = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+    const ateData = `${mes}-${String(ultimo).padStart(2, '0')}`;
+    const { saldo } = await calcularSaldo(d.getFullYear(), { ateData });
+    out.push({ mes, saldo_centimos: saldo });
+  }
+  return out;
 }
