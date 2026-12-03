@@ -5,13 +5,13 @@
  * Filtro por ano. Clique abre detalhe (modal simples) com download PDF.
  */
 
-import * as exercicio from '../../modules/exercicio.js';
 import * as auth from '../../auth/local-auth.js';
 import * as router from '../router.js';
 import * as receipts from '../../modules/receipts.js';
 import * as exportPdf from '../../modules/export-pdf.js';
-import { icon } from '../icons.js';
-import { formatMoney, formatDate } from '../../utils/format.js';
+
+import { formatMoney, formatDate, formatMonth, letraFracao } from '../../utils/format.js';
+import { codigoVerificacao } from '../../utils/verificacao.js';
 
 let state = { ano: 'todos' };
 let containerRef = null;
@@ -20,62 +20,6 @@ export async function render(container) {
   // v2.24 · "Os Meus Recibos" passou a ser o separador Recibos de "A minha conta".
   try { sessionStorage.setItem('ar24:contaTab', 'recibos'); } catch (e) { /* ignora */ }
   return router.navigate('condomino/conta');
-}
-
-/** Ecrã antigo (mantido para referência; já não é usado). */
-export async function renderAntigo(container) {
-  containerRef = container;
-  const session = auth.getSession();
-  const tenantId = session?.tenantId;
-  if (!tenantId) {
-    container.innerHTML = '<div class="placeholder"><p>Sessão inválida.</p></div>';
-    return;
-  }
-
-  const anoOpts = await exercicio.opcoesAnoHTML(state.ano, { todos: true });  // v2.15 · anos dinâmicos
-  container.innerHTML = `
-    <div class="app">
-      <header class="header">
-        <div class="brand" id="brand">
-          <div class="brand-mark">${icon('logo-mark', 'brand-mark-svg')}</div>
-          <div class="brand-text">
-            <div class="name">Portal do Condómino</div>
-            <div class="sub">Av. Amália Rodrigues · 24</div>
-          </div>
-        </div>
-        <div class="header-actions">
-          <button class="btn-hamburger" id="hamburger"><span class="hl"></span><span class="hl"></span><span class="hl"></span></button>
-        </div>
-      </header>
-      <main class="main">
-        <div class="page-header">
-          <div class="page-title">
-            <button class="btn-home-circle" id="back-home">${icon('ic-home', 'btn-home-icon')}</button>
-            <div>
-              <div class="breadcrumb">Histórico Pessoal</div>
-              <h1>Os Meus Recibos</h1>
-            </div>
-            <div style="margin-left:auto">
-              <select id="f-ano" class="ano-select">
-                ${anoOpts}
-              </select>
-            </div>
-          </div>
-        </div>
-        <div id="lista"></div>
-      </main>
-    </div>
-  `;
-
-  containerRef.querySelector('#brand').addEventListener('click', () => router.navigate('condomino/home'));
-  containerRef.querySelector('#back-home').addEventListener('click', () => router.navigate('condomino/home'));
-  containerRef.querySelector('#hamburger').addEventListener('click', () => router.navigate('condomino/home'));
-  containerRef.querySelector('#f-ano').addEventListener('change', e => {
-    state.ano = e.target.value;
-    renderLista(tenantId);
-  });
-
-  await renderLista(tenantId);
 }
 
 /** v2.24 · Lista de recibos dentro de outro ecrã (A minha conta › Recibos). */
@@ -143,6 +87,7 @@ function buildCard(r) {
         <span class="rcc-tipo">${tipo}${mesesTxt ? ' · ' + mesesTxt : ''}</span>
         <span class="rcc-val">${formatMoney(r.valor_centimos)}</span>
       </div>
+      <div class="rcc-codrow" style="font-size:12px;color:#5B6B80;margin-top:4px">Código <span class="rcc-cod">${codigoVerificacao(r)}</span></div>
       ${isEstorno ? '<div class="rcc-badge">Estorno</div>' : ''}
     </div>
   `;
@@ -168,10 +113,14 @@ async function abrirDetalhe(reciboId) {
         <button class="btn-close" id="rc-close">✕</button>
       </div>
       <div class="modal-body">
+        <div class="info-row"><span class="info-lbl">Nº do recibo</span><span class="info-val">${escapeHtml(r.recibo_numero || '')}</span></div>
+        <div class="info-row"><span class="info-lbl">Código de verificação</span><span class="info-val rcc-cod">${codigoVerificacao(r)}</span></div>
         <div class="info-row"><span class="info-lbl">Data</span><span class="info-val">${formatDate(r.data)}</span></div>
-        <div class="info-row"><span class="info-lbl">Tipo</span><span class="info-val">${r.tipo}</span></div>
-        <div class="info-row"><span class="info-lbl">Descrição</span><span class="info-val">${escapeHtml(r.descricao || '')}</span></div>
-        ${(r.mesReferencia || []).length > 0 ? `<div class="info-row"><span class="info-lbl">Meses</span><span class="info-val">${r.mesReferencia.join(', ')}</span></div>` : ''}
+        <div class="info-row"><span class="info-lbl">Recebido de</span><span class="info-val">${escapeHtml(r.tenantName || '')}</span></div>
+        <div class="info-row"><span class="info-lbl">Fração</span><span class="info-val">${escapeHtml((letraFracao(r.fraction) ? letraFracao(r.fraction) + ' · ' : '') + (r.fraction || ''))}</span></div>
+        <div class="info-row"><span class="info-lbl">Tipo de pagamento</span><span class="info-val">${({ quota: 'Pagamento de quota', prestacao: 'Pagamento de prestação', outro: 'Outro recebimento', recebimento: 'Recebimento', estorno: 'Estorno' })[r.tipo] || r.tipo}</span></div>
+        <div class="info-row"><span class="info-lbl">Referente a</span><span class="info-val">${escapeHtml(r.descricao || '')}</span></div>
+        ${(r.mesReferencia || []).length > 0 ? `<div class="info-row"><span class="info-lbl">Meses</span><span class="info-val">${r.mesReferencia.map(m => formatMonth(m)).join(', ')}</span></div>` : ''}
         <div class="info-row"><span class="info-lbl">Valor recebido</span><span class="info-val val-emph">${formatMoney(r.valor_centimos)}</span></div>
         ${r.excesso_centimos > 0 ? `<div class="info-row"><span class="info-lbl">Excesso (para saldo)</span><span class="info-val">${formatMoney(r.excesso_centimos)}</span></div>` : ''}
         ${r.saldoUsado_centimos > 0 ? `<div class="info-row"><span class="info-lbl">Saldo usado</span><span class="info-val">${formatMoney(r.saldoUsado_centimos)}</span></div>` : ''}
