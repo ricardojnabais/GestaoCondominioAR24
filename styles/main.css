@@ -4105,3 +4105,6 @@ a.ck-card { cursor: pointer; }
 .login-enter { min-height: 58px; font-size: 18px !important; font-weight: 800 !important; }
 .login-switch { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--gray-200); font-size: 13px; color: var(--gray-500); text-align: left; }
 .login-switch-btn { background: none; border: 0; font: inherit; font-size: 13px; font-weight: 700; color: var(--gray-700); text-decoration: underline; cursor: pointer; min-height: 44px; }
+/* v2.24.1 · o portal não tem cabeçalho: sem isto o conteúdo caía na linha de 72px da grelha do .app */
+.app.pt { display: block; min-height: 100vh; }
+.app.pt > .pt-main { overflow: visible; height: auto; }

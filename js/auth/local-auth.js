@@ -63,9 +63,13 @@ export async function loginAdmin(operatorOrPayload) {
     email = meta?.administracao?.emailContaCondominio || '';
   }
 
-  // Validar operatorName contra whitelist da app
-  const meta = await store.getDoc('meta', 'config');
-  if (!meta || !meta.administracao.nomes.includes(operatorName)) {
+  // Validar operatorName contra whitelist da app.
+  // v2.24.1 · ler do servidor (já autenticado pelo Google): o cache foi criado no ecrã
+  // de entrada, antes do login, e pode não ter o meta/config.
+  let meta = null;
+  try { meta = await store.lerDocDireto('meta', 'config'); } catch (e) { console.warn('[auth] meta direto:', e); }
+  if (!meta) meta = await store.getDoc('meta', 'config');
+  if (!meta || !meta.administracao?.nomes?.includes(operatorName)) {
     throw new Error(`Operador "${operatorName}" não autorizado.`);
   }
 
