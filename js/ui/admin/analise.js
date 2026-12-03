@@ -85,6 +85,14 @@ export async function render(container) {
 }
 
 async function renderDashboard() {
+  // v2.22 · correções de dados pontuais também ao abrir a Análise (antes só no Início)
+  try {
+    const { correrPendentes } = await import('../../modules/migracoes.js');
+    const { avisarMigracao } = await import('./home.js');
+    const op = (await import('../../auth/local-auth.js')).getSession()?.operatorName;
+    for (const f of await correrPendentes(op)) avisarMigracao(f);
+  } catch (e) { console.warn('[analise] migrações:', e); }
+
   const dashEl = containerRef.querySelector('#dashboard');
   dashEl.innerHTML = `<div class="placeholder"><p>A calcular indicadores...</p></div>`;
 

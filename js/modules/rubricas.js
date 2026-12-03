@@ -133,37 +133,44 @@ export async function moverDespesas(origemId, destinoId, operatorName, { desativ
   if (!origemId || !destinoId) throw new Error('Escolhe a rúbrica de destino.');
   if (origemId === destinoId) throw new Error('A rúbrica de destino tem de ser diferente.');
   const origem = await store.getDoc('rubricas', origemId);
-  const destino = await store.getDoc('rubricas', destinoId);
-  if (!origem || !destino) throw new Error('Rúbrica não encontrada.');
-  if (destino.terminadaEm) throw new Error(`A rúbrica "${destino.nome}" está inativa. Ativa-a primeiro.`);
-
+  if (!origem) throw new Error('Rúbrica não encontrada.');
   const todas = await store.listDocs('pagamentosDespesa');
   const lista = todas.filter(d => d.rubricaId === origemId);
+  const r = await moverListaDespesas(lista, destinoId, operatorName, origem.nome);
+  if (desativarOrigem && !origem.terminadaEm) {
+    origem.terminadaEm = Date.now();
+    origem.terminadaPor = operatorName || null;
+    origem.fundidaEm = destinoId;
+    await store.setDoc('rubricas', origem);
+  }
+  return r;
+}
+
+/**
+ * v2.21 · Move uma LISTA de despesas para a rúbrica de destino (base de moverDespesas e das
+ * migrações, que também apanham despesas importadas só com o nome da rúbrica).
+ */
+export async function moverListaDespesas(lista, destinoId, operatorName, origemNome = null) {
+  const destino = await store.getDoc('rubricas', destinoId);
+  if (!destino) throw new Error('Rúbrica de destino não encontrada.');
+  if (destino.terminadaEm) throw new Error(`A rúbrica "${destino.nome}" está inativa. Ativa-a primeiro.`);
   const anos = [...new Set(lista.map(d => String(d.ano || (d.data || '').slice(0, 4))))];
   for (const a of anos) {
     if (await exercicio.isFechado(a)) {
       throw new Error(`Há despesas desta rúbrica no exercício ${a}, que está fechado. Reabre-o primeiro.`);
     }
   }
-
   const agora = new Date().toISOString();
   let total = 0, n = 0;
   for (const d of lista) {
     d.historicoRubrica = [...(d.historicoRubrica || []), {
-      de: origemId, deNome: origem.nome, para: destinoId, paraNome: destino.nome,
-      em: agora, por: operatorName || null,
+      de: d.rubricaId || null, deNome: d.rubricaNome || origemNome || null,
+      para: destinoId, paraNome: destino.nome, em: agora, por: operatorName || null,
     }];
     d.rubricaId = destinoId;
     d.rubricaNome = destino.nome;
     await store.setDoc('pagamentosDespesa', d);
     if (!d.cancelada && !d.cancelado && !d.estornoDe) { n++; total += d.valor_centimos || 0; }
-  }
-
-  if (desativarOrigem && !origem.terminadaEm) {
-    origem.terminadaEm = Date.now();
-    origem.terminadaPor = operatorName || null;
-    origem.fundidaEm = destinoId;
-    await store.setDoc('rubricas', origem);
   }
   return { n, nTotal: lista.length, total_centimos: total };
 }
