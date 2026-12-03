@@ -204,6 +204,21 @@ export function reiniciar() {
   console.log('[Firestore] subscrições reiniciadas para a nova sessão');
 }
 
+/**
+ * v2.27 · Atualiza UM campo (caminho) de um documento sem reescrever o resto (updateDoc).
+ */
+export async function atualizarCampo(col, id, caminho, valor) {
+  await bootstrap();
+  const fs = await import('https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js');
+  await fs.updateDoc(fs.doc(window.__firebase.db, col, id), new fs.FieldPath(...caminho), valor);
+  const item = ensureCache(col).find(d => d.id === id);
+  if (item) {
+    let o = item;
+    for (const k of caminho.slice(0, -1)) { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; o = o[k]; }
+    o[caminho[caminho.length - 1]] = valor;
+  }
+}
+
 function ensureCache(col) {
   if (!cache.has(col)) cache.set(col, []);
   return cache.get(col);

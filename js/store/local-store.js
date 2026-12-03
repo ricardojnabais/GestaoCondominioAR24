@@ -56,6 +56,17 @@ export const importarSnapshot = (...a) =>
   activeStore.importarSnapshot ? activeStore.importarSnapshot(...a) : activeStore.importAll(...a);
 export const clearAll = (...a) => activeStore.clearAll(...a);
 
+/** v2.27 · atualiza só um campo de um documento (Firestore: updateDoc). */
+export async function atualizarCampo(col, id, caminho, valor) {
+  if (typeof activeStore.atualizarCampo === 'function') return activeStore.atualizarCampo(col, id, caminho, valor);
+  const d = await activeStore.getDoc(col, id);
+  if (!d) throw new Error(`Documento ${col}/${id} não existe.`);
+  let o = d;
+  for (const k of caminho.slice(0, -1)) { if (!o[k] || typeof o[k] !== 'object') o[k] = {}; o = o[k]; }
+  o[caminho[caminho.length - 1]] = valor;
+  return activeStore.setDoc(col, d);
+}
+
 /** v2.23 · leitura direta do servidor (Firestore) · em localStorage = getDoc normal. */
 export async function lerDocDireto(col, id) {
   if (typeof activeStore.lerDocDireto === 'function') return activeStore.lerDocDireto(col, id);
