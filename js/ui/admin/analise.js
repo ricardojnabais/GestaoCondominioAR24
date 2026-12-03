@@ -92,6 +92,8 @@ async function renderDashboard() {
     const op = (await import('../../auth/local-auth.js')).getSession()?.operatorName;
     for (const f of await correrPendentes(op)) avisarMigracao(f);
   } catch (e) { console.warn('[analise] migrações:', e); }
+  // v2.26 · manter o resumo do portal dos condóminos igual ao que o admin vê
+  import('../../modules/resumo-publico.js').then(m => m.publicar(state.ano)).catch(e => console.warn('[analise] resumo público:', e));
 
   const dashEl = containerRef.querySelector('#dashboard');
   dashEl.innerHTML = `<div class="placeholder"><p>A calcular indicadores...</p></div>`;
@@ -205,7 +207,7 @@ async function renderDashboard() {
   `;
 }
 
-function renderExecucaoOrcamento(sumario, execucao) {
+export function renderExecucaoOrcamento(sumario, execucao) {
   if (!sumario || sumario.estado !== 'aprovado') return '';
 
   const pctRec = sumario.receitas.pct;
