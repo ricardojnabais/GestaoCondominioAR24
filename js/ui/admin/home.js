@@ -96,10 +96,7 @@ export async function render(container) {
   // v2.21 · correções de dados pontuais (correm uma única vez)
   try {
     const feitas = await migracoes.correrPendentes(operatorName);
-    for (const f of feitas) {
-      const eur = ((f.total_centimos || 0) / 100).toLocaleString('pt-PT', { minimumFractionDigits: 2 });
-      alert(`Correção aplicada: ${f.n} despesa(s) · ${eur} € passaram de "${f.origem}" para "${f.destino}".\nA Análise e o Orçamento já as contam na rúbrica orçamentada.`);
-    }
+    for (const f of feitas) avisarMigracao(f);
   } catch (e) { console.warn('[home] migrações:', e); }
 
   await refreshSaldo(container, naoLidas);
@@ -135,6 +132,17 @@ export async function render(container) {
   container.querySelector('#brand').addEventListener('click', () => {
     router.navigate('admin/home');
   });
+}
+
+/** v2.22 · aviso de uma correção de dados (aplicada ou por concluir). */
+export function avisarMigracao(f) {
+  const eur = ((f.total_centimos || 0) / 100).toLocaleString('pt-PT', { minimumFractionDigits: 2 });
+  if (f.concluida) {
+    alert(`Correção aplicada: ${f.n} despesa(s) · ${eur} € passaram de "${f.origem}" para "${f.destino}".\nA Análise e o Orçamento já as contam na rúbrica orçamentada.`);
+  } else {
+    alert(`Não consegui concluir a correção das rúbricas: ${f.motivo || 'motivo desconhecido'}\n` +
+      `Diagnóstico: ${JSON.stringify(f.diagnostico || {})}\nEnvia esta mensagem ao Claude.`);
+  }
 }
 
 const MESES_ABREV = ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'];
