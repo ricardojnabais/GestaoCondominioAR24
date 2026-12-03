@@ -73,7 +73,12 @@ async function renderBody() {
 
   // v2.26 · números calculados pela administração (acesso total) e publicados sem nomes.
   // Antes eram calculados aqui só com os dados que o condómino pode ler → saldo e receitas errados.
-  const r = await resumoPublico.ler(state.ano);
+  let r = null;
+  try { r = await resumoPublico.ler(state.ano); }
+  catch (e) {
+    bodyEl.innerHTML = `<div class="placeholder"><p>Não foi possível ler o resumo de ${state.ano}.<br><small style="color:var(--text-muted)">Detalhe técnico para a administração: ${String(e.message || e).replace(/</g, '&lt;')}</small></p></div>`;
+    return;
+  }
   if (!r) {
     bodyEl.innerHTML = `<div class="placeholder"><p>O resumo de ${state.ano} ainda não está disponível.<br>É atualizado sempre que a administração abre a app.</p></div>`;
     return;

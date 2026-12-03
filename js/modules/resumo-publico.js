@@ -64,9 +64,25 @@ export async function publicar(ano = String(new Date().getFullYear())) {
       diferenca_centimos: l.diferenca_centimos, percentagem: l.percentagem, status: l.status,
     })),
   };
-  await store.setDoc('meta', JSON.parse(JSON.stringify(resumo, (k, v) => v === undefined ? null : v)));
+  const limpo = JSON.parse(JSON.stringify(resumo, (k, v) => v === undefined ? null : v));
+
+  // v2.27 · gravado em DOIS sítios. (1) documento próprio; (2) dentro de meta/config, que o
+  // portal de certeza consegue ler (é de lá que vêm o IBAN e as definições). Se um falhar
+  // por causa das regras do Firestore, o outro garante que o portal tem os números.
+  const erros = [];
+  let gravado = 0;
+  try { await store.setDoc('meta', limpo); gravado++; } catch (e) { erros.push('doc: ' + (e.code || e.message)); }
+  try {
+    const { id: _i, ...semId } = limpo;
+    await store.atualizarCampo('meta', 'config', ['resumoPublico', a], semId); gravado++;
+  } catch (e) { erros.push('config: ' + (e.code || e.message)); }
+  estadoUltimaPublicacao = { em: new Date().toISOString(), ano: a, ok: gravado > 0, erros };
+  if (!gravado) throw new Error('Não foi possível gravar o resumo do portal (' + erros.join(' · ') + ')');
   return resumo;
 }
+
+/** Estado da última publicação (para o Cockpit mostrar). */
+export let estadoUltimaPublicacao = null;
 
 /** Publica o ano corrente (e o anterior até março, para consulta do exercício fechado). */
 export async function publicarAtual() {
@@ -77,5 +93,19 @@ export async function publicarAtual() {
 
 /** Lê o resumo (portal do condómino). */
 export async function ler(ano) {
-  return store.getDoc('meta', docId(ano));
+  // v2.27 · direto do servidor (não depende das subscrições do portal); depois meta/config.
+  const a = String(ano);
+  const falhas = [];
+  try { const d = await store.lerDocDireto('meta', docId(a)); if (d) return d; }
+  catch (e) { falhas.push(e.code || e.message); }
+  try {
+    const cfg = await store.lerDocDireto('meta', 'config');
+    if (cfg?.resumoPublico?.[a]) return { id: docId(a), ...cfg.resumoPublico[a] };
+  } catch (e) { falhas.push(e.code || e.message); }
+  const c2 = await store.getDoc('meta', 'config');
+  if (c2?.resumoPublico?.[a]) return { id: docId(a), ...c2.resumoPublico[a] };
+  const c1 = await store.getDoc('meta', docId(a));
+  if (c1) return c1;
+  if (falhas.length) { const e = new Error(falhas.join(' · ')); e.falhas = falhas; throw e; }
+  return null;
 }

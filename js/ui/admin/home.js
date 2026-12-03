@@ -47,6 +47,7 @@ export async function render(container) {
         </section>
         <div class="ck" id="home-kpis"><div class="ck-card ck-loading">A carregar…</div></div>
 
+        <div id="ck-portal" class="ck-portal">A atualizar o portal dos condóminos…</div>
         <h2 class="ck-section-title">Todas as áreas</h2>
         <!-- v2.17 · Quota/Pagamento/Recibo saíram daqui: estão nos botões rápidos do Cockpit -->
         <div class="menu-tiles">
@@ -101,8 +102,18 @@ export async function render(container) {
   } catch (e) { console.warn('[home] migrações:', e); }
 
   await refreshSaldo(container, naoLidas);
-  // v2.26 · atualizar o resumo agregado que o portal dos condóminos mostra (em segundo plano)
-  resumoPublico.publicarAtual().catch(e => console.warn('[home] resumo público:', e));
+  // v2.26/27 · atualizar o resumo agregado que o portal dos condóminos mostra, com estado visível
+  const portalEl = container.querySelector('#ck-portal');
+  resumoPublico.publicarAtual()
+    .then(() => {
+      const st = resumoPublico.estadoUltimaPublicacao;
+      if (portalEl) portalEl.innerHTML = `✓ Portal dos condóminos atualizado às ${new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}` +
+        (st?.erros?.length ? ` <span style="color:#B45309">(aviso: ${st.erros.join(' · ')})</span>` : '');
+    })
+    .catch(e => {
+      console.warn('[home] resumo público:', e);
+      if (portalEl) portalEl.innerHTML = `<span style="color:#B91C1C">⚠ O portal dos condóminos não foi atualizado: ${escapeHtml(e.message || String(e))}</span>`;
+    });
 
   container.querySelectorAll('.menu-tile').forEach(tile => {
     tile.addEventListener('click', () => {
