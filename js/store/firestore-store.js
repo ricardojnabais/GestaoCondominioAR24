@@ -180,6 +180,30 @@ export async function bootstrap() {
   return bootstrapPromise;
 }
 
+/**
+ * v2.23 · Lê UM documento diretamente do servidor (sem passar pelo cache das subscrições).
+ * Usado no login do condómino: nesse momento as subscrições foram criadas ANTES do login
+ * (ecrã de entrada, sem sessão) e o cache de 'tenants' está vazio → "Fração não encontrada".
+ */
+export async function lerDocDireto(col, id) {
+  if (!window.__firebase?.db) throw new Error('Firebase não inicializado.');
+  const fs = await import('https://www.gstatic.com/firebasejs/10.13.2/firebase-firestore.js');
+  const snap = await fs.getDoc(fs.doc(window.__firebase.db, col, id));
+  return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+}
+
+/**
+ * v2.23 · Desfaz as subscrições e o cache para que a próxima leitura volte a subscrever
+ * conforme a sessão ATUAL (admin = tudo; condómino = só o seu). Chamado logo após o login.
+ */
+export function reiniciar() {
+  for (const u of unsubs.values()) { try { u(); } catch (e) { /* ignora */ } }
+  unsubs.clear();
+  cache.clear();
+  bootstrapPromise = null;
+  console.log('[Firestore] subscrições reiniciadas para a nova sessão');
+}
+
 function ensureCache(col) {
   if (!cache.has(col)) cache.set(col, []);
   return cache.get(col);

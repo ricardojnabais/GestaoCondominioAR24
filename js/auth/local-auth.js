@@ -174,8 +174,14 @@ export async function loginCondominoFirebase(fb) {
     throw new Error('Dados de login inválidos.');
   }
 
-  // Buscar o tenant para nome/fração (e flag de mudança de password)
-  const tenant = await store.getDoc('tenants', fb.tenantId);
+  // Buscar o tenant para nome/fração (e flag de mudança de password).
+  // v2.23 · leitura DIRETA ao servidor: o cache foi criado no ecrã de login, ainda sem
+  // sessão, e não tem o tenant → era a causa do "Fração não encontrada" em telemóveis/PCs
+  // onde nunca tinha havido login de administrador.
+  let tenant = null;
+  try { tenant = await store.lerDocDireto('tenants', fb.tenantId); }
+  catch (e) { console.warn('[auth] leitura direta do tenant falhou:', e); }
+  if (!tenant) tenant = await store.getDoc('tenants', fb.tenantId);
   if (!tenant) {
     throw new Error('Fração não encontrada para esta conta. Contacta o administrador.');
   }
@@ -394,8 +400,14 @@ export function onAuthChange(callback) {
 // ─── internos ─────────────────────────────────────────────
 
 function setSession(session) {
+  const antes = currentSession;
   currentSession = session;
   saveSession();
+  // v2.23 · mudou quem está autenticado (login) → as subscrições Firestore criadas antes
+  // (no ecrã de entrada, sem sessão) já não servem: reiniciar para o novo perfil.
+  if (!antes || antes.role !== session?.role || antes.tenantId !== session?.tenantId) {
+    try { store.reiniciar(); } catch (e) { console.warn('[auth] reiniciar store:', e); }
+  }
   notifyListeners();
 }
 

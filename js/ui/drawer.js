@@ -126,11 +126,10 @@ async function buildCondominoItems(tenantId) {
   return [
     { route: 'condomino/home',     icon: 'ic-home',         label: 'Início' },
     { sep: true, label: 'A Minha Área' },
-    { route: 'condomino/recibos',  icon: 'ic-receipt',      label: 'Os Meus Recibos' },
-    { route: 'condomino/conta',    icon: 'ic-quota-in',     label: 'A Minha Conta' },
-    { route: 'condomino/comunicacoes', icon: 'ic-chat',         label: 'Comunicações', badge: naoLidas },
+    { route: 'condomino/conta',    icon: 'ic-quota-in',     label: 'A minha conta (quotas e recibos)' },
+    { route: 'condomino/comunicacoes', icon: 'ic-chat',         label: 'Mensagens', badge: naoLidas },
     { sep: true, label: 'Condomínio' },
-    { route: 'condomino/contas',   icon: 'ic-bank',         label: 'Contas do Condomínio' },
+    { route: 'condomino/contas',   icon: 'ic-bank',         label: 'Contas do prédio' },
     { sep: true, label: 'Conta Pessoal' },
     { route: 'condomino/dados',    icon: 'ic-settings',     label: 'Os Meus Dados' }
   ];
