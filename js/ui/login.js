@@ -31,7 +31,18 @@ export async function render(container) {
         <div class="login-mark">${icon('logo-full', 'login-mark-svg')}</div>
         <div class="login-sub">Av. Amália Rodrigues, 24 · Amadora</div>
         <div class="login-title">Gestão do Condomínio</div>
-        <div class="login-desc" id="login-desc">Entrar no portal do condómino</div>
+        <div class="login-desc">Escolhe como queres entrar</div>
+
+        <div class="login-tabs">
+          <button class="login-tab" data-tab="admin">
+            ${icon('ic-settings', 'lt-icon')}
+            <span>Administrador</span>
+          </button>
+          <button class="login-tab" data-tab="condomino">
+            ${icon('ic-home', 'lt-icon')}
+            <span>Condómino</span>
+          </button>
+        </div>
 
         <div id="login-admin-form" style="display:none">
           ${firebaseReady ? `
@@ -83,34 +94,25 @@ export async function render(container) {
 
         <div id="login-error" style="margin-top:12px;color:var(--red);font-size:13px;text-align:center;display:none"></div>
 
-        <div class="login-switch">
-          <span id="login-switch-txt">Precisa de ajuda? Fale com a administração.</span>
-          <button class="login-switch-btn" id="btn-switch-mode">Administração</button>
-        </div>
-
         <div class="login-foot">Av. Amália Rodrigues 24 · 10 frações<br><span style="opacity:.6;font-size:11px">${APP_VERSION}</span></div>
       </div>
     </div>
   `;
 
-  // v2.24 · Entrada do condómino por defeito; administração num link discreto.
-  // O último modo usado neste aparelho fica lembrado (o admin não tem de mudar sempre).
+  // v2.24.1 · separadores Administrador | Condómino (como na v2.22).
+  // Abre no último usado neste aparelho; sem histórico, abre em Condómino.
   const aplicarModo = (mode) => {
-    const admin = mode === 'admin';
-    container.querySelector('#login-admin-form').style.display = admin ? 'block' : 'none';
-    container.querySelector('#login-condomino-form').style.display = admin ? 'none' : 'block';
-    container.querySelector('#login-desc').textContent = admin ? 'Entrada da administração' : 'Entrar no portal do condómino';
-    container.querySelector('#btn-switch-mode').textContent = admin ? 'Sou condómino' : 'Administração';
-    container.querySelector('#login-switch-txt').textContent = admin ? 'É condómino?' : 'Precisa de ajuda? Fale com a administração.';
+    container.querySelectorAll('.login-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === mode));
+    container.querySelector('#login-admin-form').style.display = mode === 'admin' ? 'block' : 'none';
+    container.querySelector('#login-condomino-form').style.display = mode === 'condomino' ? 'block' : 'none';
     try { localStorage.setItem('ar24:loginModo', mode); } catch (e) { /* ignora */ }
     clearError();
   };
-  let modoAtual = 'condomino';
-  try { if (localStorage.getItem('ar24:loginModo') === 'admin') modoAtual = 'admin'; } catch (e) { /* ignora */ }
-  aplicarModo(modoAtual);
-  container.querySelector('#btn-switch-mode').addEventListener('click', () => {
-    modoAtual = modoAtual === 'admin' ? 'condomino' : 'admin';
-    aplicarModo(modoAtual);
+  let modoInicial = 'condomino';
+  try { if (localStorage.getItem('ar24:loginModo') === 'admin') modoInicial = 'admin'; } catch (e) { /* ignora */ }
+  aplicarModo(modoInicial);
+  container.querySelectorAll('.login-tab').forEach(tab => {
+    tab.addEventListener('click', () => aplicarModo(tab.dataset.tab));
   });
   container.querySelector('#btn-show-pass')?.addEventListener('click', (e) => {
     const inp = container.querySelector('#cond-password');
