@@ -14,6 +14,7 @@ import { icon } from '../icons.js';
 import { formatMoney, formatDate } from '../../utils/format.js';
 import * as manut from '../../modules/manutencoes.js';
 import * as emAberto from '../../modules/em-aberto.js';
+import * as migracoes from '../../modules/migracoes.js';
 
 export async function render(container) {
   const session = auth.getSession();
@@ -91,6 +92,15 @@ export async function render(container) {
       </main>
     </div>
   `;
+
+  // v2.21 · correções de dados pontuais (correm uma única vez)
+  try {
+    const feitas = await migracoes.correrPendentes(operatorName);
+    for (const f of feitas) {
+      const eur = ((f.total_centimos || 0) / 100).toLocaleString('pt-PT', { minimumFractionDigits: 2 });
+      alert(`Correção aplicada: ${f.n} despesa(s) · ${eur} € passaram de "${f.origem}" para "${f.destino}".\nA Análise e o Orçamento já as contam na rúbrica orçamentada.`);
+    }
+  } catch (e) { console.warn('[home] migrações:', e); }
 
   await refreshSaldo(container, naoLidas);
 
