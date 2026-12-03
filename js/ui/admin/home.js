@@ -15,6 +15,7 @@ import { formatMoney, formatDate } from '../../utils/format.js';
 import * as manut from '../../modules/manutencoes.js';
 import * as emAberto from '../../modules/em-aberto.js';
 import * as migracoes from '../../modules/migracoes.js';
+import * as resumoPublico from '../../modules/resumo-publico.js';
 
 export async function render(container) {
   const session = auth.getSession();
@@ -100,6 +101,8 @@ export async function render(container) {
   } catch (e) { console.warn('[home] migrações:', e); }
 
   await refreshSaldo(container, naoLidas);
+  // v2.26 · atualizar o resumo agregado que o portal dos condóminos mostra (em segundo plano)
+  resumoPublico.publicarAtual().catch(e => console.warn('[home] resumo público:', e));
 
   container.querySelectorAll('.menu-tile').forEach(tile => {
     tile.addEventListener('click', () => {
@@ -355,9 +358,9 @@ async function refreshSaldo(container, naoLidas = 0) {
     });
   });
   el.querySelector('[data-action="registar-pagamento"]')?.addEventListener('click', () =>
-    modalRP.open({ onSuccess: () => refreshSaldo(container, naoLidas) }));
+    modalRP.open({ onSuccess: () => { refreshSaldo(container, naoLidas); resumoPublico.publicarAtual().catch(() => {}); } }));
   el.querySelector('[data-action="nova-despesa"]')?.addEventListener('click', () =>
-    modalND.open({ onSuccess: () => refreshSaldo(container, naoLidas) }));
+    modalND.open({ onSuccess: () => { refreshSaldo(container, naoLidas); resumoPublico.publicarAtual().catch(() => {}); } }));
 }
 
 function escapeHtml(s) { return String(s || '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c])); }
