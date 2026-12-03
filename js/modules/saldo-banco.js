@@ -96,9 +96,13 @@ export async function calcularSaldo(year, opts = {}) {
   const saldo = saldoInicial + receitas - totDespesas;
 
   // Diferença vs saldo conhecido (só se data conhecida for do mesmo ano)
+  // v2.17 · a diferença compara o saldo real BPI com o saldo calculado NA MESMA DATA.
+  // Antes comparava o saldo de 31/05 com o saldo calculado de hoje (todos os
+  // movimentos até dezembro) → "o BPI tem mais 3742 € do que o esperado", falso.
   let diferenca = null;
-  if (saldoConhecido?.data?.startsWith(yearStr)) {
-    diferenca = saldoConhecido.total_centimos - saldo;
+  if (!ateData && saldoConhecido?.data?.startsWith(yearStr)) {
+    const naData = await calcularSaldo(yearStr, { ateData: saldoConhecido.data });
+    diferenca = saldoConhecido.total_centimos - naData.saldo;
   }
 
   return {

@@ -149,13 +149,27 @@ export async function despesasPorRubrica(ano) {
  * Retorna [{ mes, label, saldoFimMes }]
  */
 export async function evolucaoSaldo(ano) {
-  const { saldoInicial } = await saldoBanco.calcularSaldo(ano);
-  const movs = await movimentosMensais(ano);
-  let acumulado = saldoInicial;
-  return movs.map(m => {
-    acumulado += m.saldoMes_centimos;
-    return { mes: m.mes, label: m.label, saldoFimMes_centimos: acumulado };
-  });
+  // v2.17 · saldo bancário REAL no fim de cada mês (mesmas regras da Situação Bancária).
+  // Antes somava ao saldo inicial todos os movimentos desde janeiro, incluindo as
+  // despesas importadas de antes do início de gestão (31/05/2026) sem as receitas
+  // correspondentes → curva a descer até valores negativos.
+  //  - Ano do início de gestão: só a partir do mês de início (2026: maio/junho → dezembro).
+  //  - Anos seguintes: os 12 meses (até ao mês corrente, no ano em curso).
+  const anoStr = String(ano);
+  const meta = await store.getDoc('meta', 'config');
+  const inicio = (meta?.dataInicioGestao || '').slice(0, 7) || null;
+  const hoje = new Date();
+  const mesCorrente = `${hoje.getFullYear()}-${String(hoje.getMonth() + 1).padStart(2, '0')}`;
+  const out = [];
+  for (let m = 1; m <= 12; m++) {
+    const mes = `${anoStr}-${String(m).padStart(2, '0')}`;
+    if (inicio && mes < inicio) continue;
+    if (mes > mesCorrente) break;
+    const ultimo = new Date(Number(anoStr), m, 0).getDate();
+    const { saldo } = await saldoBanco.calcularSaldo(anoStr, { ateData: `${mes}-${String(ultimo).padStart(2, '0')}` });
+    out.push({ mes, label: MESES_LBL[m - 1], saldoFimMes_centimos: saldo });
+  }
+  return out;
 }
 
 /**
