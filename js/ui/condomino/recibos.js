@@ -17,6 +17,13 @@ let state = { ano: 'todos' };
 let containerRef = null;
 
 export async function render(container) {
+  // v2.24 · "Os Meus Recibos" passou a ser o separador Recibos de "A minha conta".
+  try { sessionStorage.setItem('ar24:contaTab', 'recibos'); } catch (e) { /* ignora */ }
+  return router.navigate('condomino/conta');
+}
+
+/** Ecrã antigo (mantido para referência; já não é usado). */
+export async function renderAntigo(container) {
   containerRef = container;
   const session = auth.getSession();
   const tenantId = session?.tenantId;
@@ -71,8 +78,14 @@ export async function render(container) {
   await renderLista(tenantId);
 }
 
-async function renderLista(tenantId) {
-  const listEl = containerRef.querySelector('#lista');
+/** v2.24 · Lista de recibos dentro de outro ecrã (A minha conta › Recibos). */
+export async function renderListaEm(el, tenantId, ano) {
+  state.ano = ano || state.ano;
+  return renderLista(tenantId, el);
+}
+
+async function renderLista(tenantId, alvo = null) {
+  const listEl = alvo || containerRef.querySelector('#lista');
   // Buscar TODOS os recibos do condómino (sem filtrar por ano no módulo, que
   // compara com === e falha quando o campo 'ano' está como número nuns recibos
   // e como string noutros). Filtramos aqui, de forma robusta.

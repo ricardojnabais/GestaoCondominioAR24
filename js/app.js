@@ -51,7 +51,7 @@ import * as adminFecho from './ui/admin/fecho.js';
 // ─── Bootstrap ────────────────────────────────────────────
 
 async function main() {
-  console.log('[app] Gestão do Condomínio AR24 · v2.22 · produção');
+  console.log('[app] Gestão do Condomínio AR24 · v2.24 · produção');
   console.log('[app] Backend: Firestore (Via B · login seguro + RGPD)');
 
   // 1. Montar SVG sprite (ícones disponíveis para toda a app)
@@ -165,10 +165,26 @@ if (document.readyState === 'loading') {
 
 // ─── Registar Service Worker (PWA installable) ───────────────
 if ('serviceWorker' in navigator) {
+  // v2.23 · atualização garantida: há telemóveis que ficavam semanas numa versão antiga
+  // (ex.: separador do Chrome restaurado sem recarregar → v2.11 no ecrã de login).
+  //  - updateViaCache 'none': o browser nunca usa cache HTTP para verificar o sw.js
+  //  - verifica nova versão ao abrir e sempre que a app volta a ficar visível
+  //  - quando a nova versão assume o controlo, recarrega UMA vez (não na 1.ª instalação)
+  const tinhaControlador = !!navigator.serviceWorker.controller;
+  let recarregado = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!tinhaControlador || recarregado) return;
+    recarregado = true;
+    window.location.reload();
+  });
   window.addEventListener('load', () => {
-    navigator.serviceWorker.register('./sw.js')
+    navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' })
       .then((reg) => {
         console.log('[app] Service Worker registado, scope:', reg.scope);
+        reg.update().catch(() => {});
+        document.addEventListener('visibilitychange', () => {
+          if (document.visibilityState === 'visible') reg.update().catch(() => {});
+        });
       })
       .catch((err) => {
         console.warn('[app] Service Worker não registou:', err);

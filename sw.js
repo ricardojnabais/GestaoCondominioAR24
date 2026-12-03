@@ -15,7 +15,7 @@
  * mais lentos.
  */
 
-const CACHE_VERSION = 'ar24-v2.22';
+const CACHE_VERSION = 'ar24-v2.24';
 const ASSETS_TO_PRECACHE = [
   './',
   './index.html',
@@ -62,8 +62,14 @@ self.addEventListener('fetch', (event) => {
   // Ignorar requests não-GET
   if (event.request.method !== 'GET') return;
 
+  // v2.23 · ficheiros da app (js/css/…) revalidados SEMPRE no servidor (cache: 'no-cache'),
+  // para nunca servir um módulo antigo guardado na cache HTTP do browser.
+  const pedido = event.request.mode === 'navigate'
+    ? event.request
+    : new Request(event.request, { cache: 'no-cache' });
+
   event.respondWith(
-    fetch(event.request)
+    fetch(pedido)
       .then((response) => {
         // Sucesso: atualiza cache em background
         const responseClone = response.clone();

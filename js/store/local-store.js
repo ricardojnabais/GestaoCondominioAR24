@@ -56,6 +56,16 @@ export const importarSnapshot = (...a) =>
   activeStore.importarSnapshot ? activeStore.importarSnapshot(...a) : activeStore.importAll(...a);
 export const clearAll = (...a) => activeStore.clearAll(...a);
 
+/** v2.23 · leitura direta do servidor (Firestore) · em localStorage = getDoc normal. */
+export async function lerDocDireto(col, id) {
+  if (typeof activeStore.lerDocDireto === 'function') return activeStore.lerDocDireto(col, id);
+  return activeStore.getDoc(col, id);
+}
+/** v2.23 · reinicia subscrições/cache para a sessão atual (Firestore) · noop em localStorage. */
+export function reiniciar() {
+  if (typeof activeStore.reiniciar === 'function') activeStore.reiniciar();
+}
+
 /**
  * v2.15 · contador atómico (Firestore: transação). Em localStorage não há
  * concorrência, por isso basta ler-somar-gravar.
