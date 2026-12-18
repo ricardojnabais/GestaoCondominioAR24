@@ -12,6 +12,8 @@ import * as receipts from '../../modules/receipts.js';
 import * as quotasLedger from '../../modules/quotas-ledger.js';
 import * as emAberto from '../../modules/em-aberto.js';
 import * as reunioes from '../../modules/reunioes.js';
+import * as seguros from '../../modules/seguros.js';
+import * as segUI from '../seguro-ui.js';
 import * as comunicacoes from '../../modules/comunicacoes.js';
 import * as push from '../../modules/push.js';
 import * as condominioInfo from '../../modules/condominio-info.js';
@@ -39,6 +41,12 @@ export async function render(container) {
   let asm = null;
   try { asm = await reunioes.lerPublico(); } catch (e) { /* sem assembleia */ }
   const asmVisivel = asm && (asm.convocatoria || asm.orcamento || asm.resultados || asm.ata);
+  // v2.28.36 · seguros (do condomínio e da própria fração)
+  let seguroCond = null;
+  try { seguroCond = await seguros.lerCondominio(); } catch (e) { /* sem seguro registado */ }
+  const meuSeguro = seguros.situacaoFracao(tenant);
+  const meuApolices = [...(tenant?.seguros || [])].sort((a, b) => (a.objeto === 'recheio') - (b.objeto === 'recheio'));
+  const esc = (v) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
   // KPIs pessoais
   const saldo = await receipts.saldoCondomino(tenantId);
@@ -161,6 +169,28 @@ export async function render(container) {
           <span class="pt-link">Ver ›</span>
         </a>` : ''}
 
+        <section class="pt-card ${meuSeguro.estado !== 'ok' ? 'seg-aviso' : ''}">
+          <div class="pt-cap">Seguros</div>
+          <div class="seg-home">
+            <a class="seg-home-l" data-route="condomino/contas" href="#">
+              <span class="seg-home-k">Condomínio · partes comuns</span>
+              ${seguroCond ? `<span class="seg-home-n">Apólice ${esc(seguroCond.apolice)}</span>
+                <span class="seg-home-s">${esc(seguroCond.seguradora)}${seguroCond.validade ? ` · até ${seguros.formatarData(seguroCond.validade)}` : ''}</span>`
+                : '<span class="seg-home-s">Ainda não registado pela administração</span>'}
+              ${seguroCond ? segUI.chip(({ em_vigor: 'ok', a_expirar: 'a_expirar', expirada: 'expirado' })[seguros.estadoApolice(seguroCond)] || 'ok') : ''}
+            </a>
+            <a class="seg-home-l" data-route="condomino/dados" href="#">
+              <span class="seg-home-k">A sua fração</span>
+              ${meuApolices.length ? meuApolices.map(a => `<span class="seg-home-n">Apólice ${esc(a.apolice)}</span>
+                <span class="seg-home-s">${esc(a.seguradora)} · ${esc(seguros.OBJETOS[a.objeto] || '')}${a.validade ? ` · até ${seguros.formatarData(a.validade)}` : ''}</span>`).join('')
+                : '<span class="seg-home-n">Por indicar</span><span class="seg-home-s">Obrigatório por lei (art. 1429.º do Código Civil)</span>'}
+              ${segUI.chip(meuSeguro.estado)}
+            </a>
+          </div>
+          ${seguroCond?.telefoneSinistros ? `<a class="seg-tel" href="tel:${esc(String(seguroCond.telefoneSinistros).replace(/\s/g, ''))}">📞 Participar sinistro (condomínio): <b>${esc(seguroCond.telefoneSinistros)}</b></a>` : ''}
+          <div class="pt-txt pt-muted" style="margin-top:8px"><a href="#" data-route="condomino/contas">Coberturas do condomínio ›</a> · <a href="#" data-route="condomino/dados">${meuApolices.length ? 'Gerir as minhas apólices ›' : 'Indicar a minha apólice ›'}</a></div>
+        </section>
+
         <nav class="pt-tiles" aria-label="Menu">
           <a class="pt-tile pt-tile-primary" data-route="condomino/conta" href="#">
             <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M7 3h10v18l-5-3-5 3z"/></svg>
@@ -177,7 +207,7 @@ export async function render(container) {
           </a>
           <a class="pt-tile" data-route="condomino/dados" href="#">
             <svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>
-            <span class="pt-tile-t">Os meus dados</span><span class="pt-tile-s">Contacto e palavra-passe</span>
+            <span class="pt-tile-t">Os meus dados</span><span class="pt-tile-s">Contacto, seguro e palavra-passe</span>
           </a>
         </nav>
 
