@@ -15,6 +15,7 @@ import * as R from '../../modules/reunioes.js';
 import * as reuniao from '../../modules/reuniao.js';
 import * as orcamento from '../../modules/orcamento.js';
 import * as anexos from '../../modules/ata-anexos.js';
+import * as modalAprovar from '../modal-aprovar-orcamento.js';
 import { exportarReuniao } from '../../modules/export-reuniao.js';
 import { icon } from '../icons.js';
 import { formatMoney, formatDate, parseMoney } from '../../utils/format.js';
@@ -369,7 +370,7 @@ async function passoOrcamento(el) {
   const corpo = {
     despesas: `<table class="sim-tabela"><thead><tr><th>Rúbrica</th><th class="num">Anterior</th><th class="num">Previsto</th></tr></thead><tbody>${os.despesas.map(x => `<tr><td>${esc(x.nome)}</td><td class="num">${x.realizadoAnoAnt_centimos != null ? formatMoney(x.realizadoAnoAnt_centimos) : '—'}</td><td class="num"><b>${formatMoney(x.valor_centimos)}</b></td></tr>`).join('')}</tbody></table>`,
     quotas: `<table class="sim-tabela"><thead><tr><th>Fração</th><th class="num">‰</th><th class="num">Atual</th><th class="num">Proposta</th></tr></thead><tbody>${os.quotas.map(q => { const f = state.lista.find(x => x.id === q.tenantId); return `<tr><td><span class="sim-letra">${esc(f?.letra || '')}</span>${esc(q.fraction)}</td><td class="num">${q.permilage}</td><td class="num">${formatMoney(q.mensalAnt_centimos)}</td><td class="num"><b>${formatMoney(q.mensal_centimos)}</b></td></tr>`; }).join('')}</tbody></table>
-      <div class="dh-mut" style="margin-top:6px">Ao aplicar a aprovação, as quotas novas passam a valer para todo o ano de ${esc(r.anoOrcamento)}.</div>`,
+      <div class="dh-mut" style="margin-top:6px">O efeito (retroativo a janeiro ou a partir de um mês) escolhe-se ao aplicar a aprovação.</div>`,
     outras: (() => {
       const rec = (os.outrasReceitas || []).filter(o => !o.origem);
       const man = os.despesas.filter(x => x.manual && !x.origem);
@@ -401,14 +402,13 @@ async function passoOrcamento(el) {
   el.querySelectorAll('.reu-sec').forEach(c => c.addEventListener('click', () => { if (state.sec !== c.dataset.sec) { state.sec = c.dataset.sec; desenharDetalhe(); } }));
   el.querySelector('#orc-editar').addEventListener('click', () => router.navigate('admin/orcamento'));
   ligarVoto(el, sec, sincronizarOrc);
-  el.querySelector('#orc-aplicar')?.addEventListener('click', async () => {
-    if (!confirm(`Aprovar o orçamento de ${r.anoOrcamento}?\n\nAs quotas mensais aprovadas substituem as quotas atuais de cada condómino para todo o ano de ${r.anoOrcamento}.\nEdições futuras criam uma nova versão.`)) return;
-    try {
-      await orcamento.aprovar(orcDoc.id, auth.getSession()?.operatorName);
+  el.querySelector('#orc-aplicar')?.addEventListener('click', () => {
+    modalAprovar.open(orcDoc, async (opts) => {
+      await orcamento.aprovar(orcDoc.id, auth.getSession()?.operatorName, opts);
       state.dados = null;
       alert(`Orçamento de ${r.anoOrcamento} aprovado e quotas atualizadas.`);
       desenharDetalhe();
-    } catch (e) { alert('Erro: ' + (e.message || e)); }
+    });
   });
 }
 

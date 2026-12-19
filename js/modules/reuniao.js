@@ -58,15 +58,8 @@ export function anoPorDefeito(hoje = new Date()) {
 
 function ehEstorno(m) { return m?.tipo === 'estorno' || !!m?.estornoDe; }
 
-/** Ordem natural das frações: R/C, 1.º … 4.º; Direito antes de Esquerdo (como no ficheiro de contas). */
-export function ordemFracao(fr = '') {
-  const s = String(fr).toLowerCase();
-  let piso = 99;
-  if (/r\s*\/\s*c/.test(s)) piso = 0;
-  else { const m = s.match(/(\d+)/); if (m) piso = parseInt(m[1], 10); }
-  const lado = /dt|dir/.test(s) ? 0 : (/esq/.test(s) ? 1 : 2);
-  return piso * 10 + lado;
-}
+export { ordemFracao } from '../utils/format.js';
+import { ordemFracao } from '../utils/format.js';
 
 export function sortTenants(tenants) {
   return [...tenants].sort((a, b) => ordemFracao(a.fraction) - ordemFracao(b.fraction));
@@ -310,11 +303,14 @@ async function calcularQuotas(ano, tenants, orcAno, hoje) {
   const anoN = parseInt(ano, 10);
   const linhas = [];
   for (const t of tenants) {
-    const quota = t.rentByYear?.[String(ano)] || orcAno?.quotas?.quotasMensaisPorTenant?.[t.id] || 0;
+    const quotaOrc = orcAno?.quotas?.quotasMensaisPorTenant?.[t.id] || 0;
+    const quotaAtual = t.rentByYear?.[String(ano)] || quotaOrc;
     const meses = [];
-    let pago = 0, esperadoAteHoje = 0, emAtraso = 0, ultimoPago = null;
+    let pago = 0, esperadoAteHoje = 0, emAtraso = 0, ultimoPago = null, previstoAno = 0;
     for (let m = 1; m <= 12; m++) {
       const mref = `${ano}-${String(m).padStart(2, '0')}`;
+      const quota = quotasLedger.quotaDoMes(t, mref) || quotaOrc;   // v2.28
+      previstoAno += quota;
       const v = await receipts.valorPagoNoMes(t.id, mref);
       const estado = quotasLedger.estadoQuotaMes({ pago_centimos: v, quota_centimos: quota, ano: anoN, mes: m, hoje });
       pago += v;
@@ -327,12 +323,12 @@ async function calcularQuotas(ano, tenants, orcAno, hoje) {
     }
     linhas.push({
       tenantId: t.id, fraction: t.fraction, name: t.name, inativo: !!t.inativoEm,
-      quotaMensal_centimos: quota, meses,
+      quotaMensal_centimos: quotaAtual, meses,
       pago_centimos: pago,
       esperadoAteHoje_centimos: esperadoAteHoje,
       emAtraso_centimos: emAtraso,
-      previstoAno_centimos: quota * 12,
-      emDividaAteDez_centimos: Math.max(0, quota * 12 - pago),
+      previstoAno_centimos: previstoAno,
+      emDividaAteDez_centimos: Math.max(0, previstoAno - pago),
       ultimoMesPago: ultimoPago,
     });
   }

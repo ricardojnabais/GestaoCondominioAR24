@@ -51,7 +51,7 @@ export async function opcoesAnoHTML(selecionado, { todos = false, seguinte = fal
   const sel = String(selecionado);
   if (sel !== 'todos' && !anos.includes(sel)) anos.push(sel);
   const fechados = await anosFechados();
-  // v2.27.5 · se o ano corrente já foi fechado (ex.: fecho feito a 31/12), o ano seguinte
+  // v2.28.7 · se o ano corrente já foi fechado (ex.: fecho feito a 31/12), o ano seguinte
   // fica disponível nos seletores.
   const seg = String(anoCorrente() + 1);
   if (fechados.has(String(anoCorrente())) && !anos.includes(seg)) anos.push(seg);
@@ -284,6 +284,7 @@ export async function executarFecho(ano, operador) {
     despesasPorRubrica: porRubrica,
     quotas: {
       mensalPorTenant: Object.fromEntries(tenants.map(t => [t.id, t.rentByYear?.[a] || 0])),
+      alteracoes: Object.fromEntries(tenants.filter(t => t.rentChangeByYear?.[a]).map(t => [t.id, t.rentChangeByYear[a]])),  // v2.28
       pagamentos: ledger?.pagamentos || {},
       totalRecebido_centimos: await quotasLedger.totalRecebidoAno(a),
     },

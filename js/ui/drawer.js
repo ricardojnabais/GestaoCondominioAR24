@@ -85,7 +85,7 @@ export async function open(role) {
 
 // ───────────────────────── ITEMS ─────────────────────────
 
-// v2.27.19 · menu organizado por temas (7 grupos)
+// v2.28.26 · menu organizado por temas (7 grupos)
 export const GRUPOS_ADMIN = [
   { label: 'Recebimentos', itens: [
     { route: 'admin/quotas',          icon: 'ic-quota-in',    label: 'Quotas' },
@@ -117,6 +117,7 @@ export const GRUPOS_ADMIN = [
   { label: 'Prédio e definições', itens: [
     { route: 'admin/manutencao',      icon: 'ic-calendar',    label: 'Agenda e manutenção' },
     { route: 'admin/seguros',         icon: 'ic-shield',      label: 'Seguros' },
+    { route: 'admin/notificacoes',    icon: 'ic-settings',    label: 'Notificações push' },
     { route: 'admin/definicoes-dados',icon: 'ic-settings',    label: 'Dados do condomínio' },
     { route: 'admin/rubricas',        icon: 'ic-settings',    label: 'Rúbricas' },
     { route: 'admin/importar-dados',  icon: 'ic-settings',    label: 'Cópia de segurança / importar' },

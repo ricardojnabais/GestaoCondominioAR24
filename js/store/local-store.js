@@ -43,10 +43,121 @@ if (backend === 'firestore') {
   console.log('[Store] Backend ativo: localStorage');
 }
 
+// ─── v2.28.38 · Privacidade (passo 2) ─────────────────────────────────────
+// 1) Dados privados de meta/config (dívidas antigas por condómino, config push) vivem em
+//    meta/privado, que só o admin lê. O admin continua a ver config "completo": getDoc junta
+//    os dois e setDoc separa-os. Nenhum módulo precisa de saber disto.
+// 2) O ledger de quotas (meta/quotas{ANO}) tem os pagamentos de TODOS. Cada gravação do admin
+//    escreve também uma cópia por condómino (meta/quotas{ANO}_{tenantId}); o condómino lê só a
+//    sua, e getDoc('meta','quotas{ANO}') devolve-lha no formato do ledger.
+export const CHAVES_PRIVADAS = ['dividasAnoAnterior', 'push.adminApiKey'];   // caminhos (a.b = campo b dentro de a)
+const RE_LEDGER = /^quotas(\d{4})$/;
+function sessaoAtual() {
+  try { return JSON.parse(sessionStorage.getItem('ar24:session') || 'null'); } catch (e) { return null; }
+}
+const ehCondomino = () => { const s = sessaoAtual(); return s?.role === 'condomino' && !!s?.tenantId; };
+export const idEspelhoQuotas = (ano, tenantId) => `quotas${ano}_${tenantId}`;
+const copia = (o) => (o == null ? o : JSON.parse(JSON.stringify(o)));
+function lerCaminho(o, cam) { let x = o; for (const k of cam.split('.')) { if (x == null || typeof x !== 'object') return undefined; x = x[k]; } return x; }
+function porCaminho(o, cam, v) { const ks = cam.split('.'); let x = o; for (const k of ks.slice(0, -1)) { if (!x[k] || typeof x[k] !== 'object') x[k] = {}; x = x[k]; } x[ks[ks.length - 1]] = v; }
+function tirarCaminho(o, cam) {
+  const ks = cam.split('.'); let x = o;
+  for (const k of ks.slice(0, -1)) { if (!x || typeof x !== 'object') return; x = x[k]; }
+  if (x && typeof x === 'object') delete x[ks[ks.length - 1]];
+}
+
+async function getDocPublico(col, id) {
+  if (col !== 'meta') return activeStore.getDoc(col, id);
+  if (id === 'config' && !ehCondomino()) {
+    const c = await activeStore.getDoc('meta', 'config');
+    if (!c) return c;
+    const pv = await activeStore.getDoc('meta', 'privado');
+    const out = copia(c);
+    for (const cam of CHAVES_PRIVADAS) { const v = lerCaminho(pv, cam); if (v !== undefined) porCaminho(out, cam, copia(v)); }
+    return out;
+  }
+  const m = RE_LEDGER.exec(id || '');
+  if (m && ehCondomino()) {
+    const tid = sessaoAtual().tenantId;
+    const e = await activeStore.getDoc('meta', idEspelhoQuotas(m[1], tid));
+    if (!e) return null;
+    return { id, ano: m[1], pagamentos: { [tid]: e.pagamentos || {} }, quotaMensal: e.quotaMensal != null ? { [tid]: e.quotaMensal } : {} };
+  }
+  return activeStore.getDoc(col, id);
+}
+
+/** Separa as partes privadas de um config "completo": devolve { pub, priv, temPriv }. */
+function separarConfig(data) {
+  const pub = copia(data); const priv = {}; let temPriv = false;
+  for (const cam of CHAVES_PRIVADAS) {
+    const v = lerCaminho(pub, cam);
+    if (v !== undefined) { porCaminho(priv, cam, v); temPriv = true; }
+    tirarCaminho(pub, cam);
+  }
+  return { pub, priv, temPriv };
+}
+async function gravarPrivado(priv) {
+  // Só grava o que veio; nunca apaga por omissão o que lá está.
+  const novo = copia((await activeStore.getDoc('meta', 'privado')) || { id: 'privado' });
+  for (const cam of CHAVES_PRIVADAS) { const v = lerCaminho(priv, cam); if (v !== undefined) porCaminho(novo, cam, v); }
+  novo.id = 'privado'; novo.atualizadoEm = Date.now();
+  return activeStore.setDoc('meta', novo);
+}
+
+async function setDocPublico(col, data) {
+  if (col === 'meta' && data?.id === 'config') {
+    const { pub, priv, temPriv } = separarConfig(data);
+    if (temPriv) await gravarPrivado(priv);
+    return activeStore.setDoc('meta', pub);
+  }
+  const r = await activeStore.setDoc(col, data);
+  if (col === 'meta' && RE_LEDGER.test(data?.id || '')) await escreverEspelhosQuotas(data);
+  return r;
+}
+
+/** Escreve (só o que mudou) as cópias por condómino de um ledger de quotas. */
+export async function escreverEspelhosQuotas(ledger) {
+  const ano = RE_LEDGER.exec(ledger?.id || '')?.[1];
+  if (!ano) return 0;
+  const ids = new Set([...Object.keys(ledger.pagamentos || {}), ...Object.keys(ledger.quotaMensal || {})]);
+  let n = 0;
+  for (const tid of ids) {
+    const doc = { id: idEspelhoQuotas(ano, tid), tipoDoc: 'espelhoQuotas', ano, tenantId: tid,
+      pagamentos: ledger.pagamentos?.[tid] || {}, quotaMensal: ledger.quotaMensal?.[tid] ?? null };
+    const atual = await activeStore.getDoc('meta', doc.id);
+    if (atual && JSON.stringify(atual.pagamentos || {}) === JSON.stringify(doc.pagamentos) && (atual.quotaMensal ?? null) === doc.quotaMensal) continue;
+    await activeStore.setDoc('meta', { ...doc, atualizadoEm: Date.now() });
+    n++;
+  }
+  return n;
+}
+
+/**
+ * Admin · põe os dados existentes no formato novo (idempotente, barato):
+ * move as partes privadas de config para meta/privado e cria as cópias dos ledgers.
+ */
+export async function sincronizarPrivacidade() {
+  if (ehCondomino()) return { movidas: 0, espelhos: 0 };
+  let movidas = 0, espelhos = 0;
+  const raw = await activeStore.getDoc('meta', 'config');
+  if (raw) {
+    const { pub, priv, temPriv } = separarConfig(raw);
+    if (temPriv) {
+      movidas = CHAVES_PRIVADAS.filter(c => lerCaminho(priv, c) !== undefined).length;
+      await gravarPrivado(priv);
+      await activeStore.setDoc('meta', pub);
+    }
+  }
+  for (const d of await activeStore.listDocs('meta')) {
+    if (RE_LEDGER.test(d.id)) espelhos += await escreverEspelhosQuotas(d);
+  }
+  return { movidas, espelhos };
+}
+
 // Re-export · API idêntica para os 60+ ficheiros
 export const listDocs = (...a) => activeStore.listDocs(...a);
-export const getDoc = (...a) => activeStore.getDoc(...a);
-export const setDoc = (...a) => activeStore.setDoc(...a);
+export const getDoc = (...a) => getDocPublico(...a);
+export const setDoc = (...a) => setDocPublico(...a);
 export const deleteDoc = (...a) => activeStore.deleteDoc(...a);
 export const queryDocs = (...a) => activeStore.queryDocs(...a);
 export const onSnapshot = (...a) => activeStore.onSnapshot(...a);
@@ -58,6 +169,14 @@ export const clearAll = (...a) => activeStore.clearAll(...a);
 
 /** v2.27 · atualiza só um campo de um documento (Firestore: updateDoc). */
 export async function atualizarCampo(col, id, caminho, valor) {
+  if (col === 'meta' && id === 'config') {   // v2.28.39 · partes privadas vão para meta/privado
+    const cam = caminho.join('.');
+    if (CHAVES_PRIVADAS.some(p => p === cam || p.startsWith(cam + '.') || cam.startsWith(p + '.'))) {
+      const c = (await getDocPublico('meta', 'config')) || { id: 'config' };
+      porCaminho(c, cam, valor);
+      return setDocPublico('meta', c);
+    }
+  }
   if (typeof activeStore.atualizarCampo === 'function') return activeStore.atualizarCampo(col, id, caminho, valor);
   const d = await activeStore.getDoc(col, id);
   if (!d) throw new Error(`Documento ${col}/${id} não existe.`);
