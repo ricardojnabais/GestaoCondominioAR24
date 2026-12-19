@@ -1,0 +1,78 @@
+rules_version = '2';
+// =====================================================================
+// AR24 · Regras Firestore · v2 (19/12/2026) · passo 1 de privacidade
+// ★ = alterado face à v1 (Bloco 4 da Via B)
+// REVERTER: repor a v1 (cópia guardada pela administração) e Publicar.
+// =====================================================================
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function isAuth() { return request.auth != null; }
+    function isAdmin() { return isAuth() && request.auth.token.admin == true; }
+    function myTenant() { return isAuth() ? request.auth.token.tenantId : null; }
+    function isCondomino() { return isAuth() && request.auth.token.role == 'condomino' && myTenant() != null; }
+    // ★ campos que mudaram nesta escrita
+    function mudou() { return request.resource.data.diff(resource.data).affectedKeys(); }
+
+    match /receipts/{id} {
+      allow read: if isAdmin() || (isCondomino() && resource.data.tenantId == myTenant());
+      allow write: if isAdmin();
+    }
+    match /prestacoes/{id} {
+      allow read: if isAdmin() || (isCondomino() && resource.data.tenantId == myTenant());
+      allow write: if isAdmin();
+    }
+
+    // ★ tenants · o condómino só pode mudar telefone, seguros e último acesso
+    match /tenants/{id} {
+      allow read: if isAdmin() || (isCondomino() && id == myTenant());
+      allow write: if isAdmin();
+      allow update: if isCondomino() && id == myTenant()
+        && mudou().hasOnly(['telefone', 'telefoneAtualizadoEm', 'seguros', 'segurosAtualizadoEm', 'ultimoLoginEm'])
+        && (!('seguros' in request.resource.data)
+            || (request.resource.data.seguros is list && request.resource.data.seguros.size() <= 10));
+    }
+
+    // ★ comunicacoes · condómino só escreve à administração; só responde / marca lido
+    match /comunicacoes/{id} {
+      allow read: if isAdmin()
+        || (isCondomino() && (
+              myTenant() in resource.data.destinatarios
+              || 'todos' in resource.data.destinatarios
+              || resource.data.remetenteId == myTenant()));
+      allow create: if isAdmin()
+        || (isCondomino()
+            && request.resource.data.remetenteId == myTenant()
+            && request.resource.data.destinatarios == ['admin']
+            && request.resource.data.direcao == 'condomino->admin');
+      allow update: if isAdmin()
+        || (isCondomino()
+            && (myTenant() in resource.data.destinatarios
+                || 'todos' in resource.data.destinatarios
+                || resource.data.remetenteId == myTenant())
+            && mudou().hasOnly(['respostas', 'lidoPor', 'ultimaAtividadeEm', 'estado', 'fechadoEm', 'fechadoPor'])
+            && request.resource.data.get('respostas', []).size() >= resource.data.get('respostas', []).size());
+      allow delete: if isAdmin();
+    }
+
+    match /rubricas/{id}            { allow read: if isAuth(); allow write: if isAdmin(); }
+    match /planos/{id}              { allow read: if isAuth(); allow write: if isAdmin(); }
+    match /pagamentosDespesa/{id}   { allow read: if isAuth(); allow write: if isAdmin(); }
+    match /outrosRecebimentos/{id}  { allow read: if isAuth(); allow write: if isAdmin(); }
+    match /movimentosBPI/{id}       { allow read: if isAuth(); allow write: if isAdmin(); }
+    match /orcamentos/{id}          { allow read: if isAuth(); allow write: if isAdmin(); }
+    match /manutencoes/{id}         { allow read: if isAuth(); allow write: if isAdmin(); }
+    match /declaracoes/{id}         { allow read, write: if isAdmin(); }
+
+    match /meta/{id} {
+      allow read: if isAuth();
+      allow write: if isAdmin();
+    }
+
+    match /users/{id}        { allow read, write: if isAdmin(); }
+    match /numeracao/{id}    { allow read, write: if isAdmin(); }
+    match /avisosAtraso/{id} { allow read, write: if isAdmin(); }
+
+    match /{document=**} { allow read, write: if false; }
+  }
+}
