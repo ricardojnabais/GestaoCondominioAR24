@@ -115,12 +115,17 @@ export async function emitir(data) {
 
   const saved = await store.setDoc('receipts', doc);
 
-  // v1.0.34 · recibos de quota REAIS (não auditoria-only) actualizam o ledger 2026.
+  // Recibos de quota REAIS (não auditoria-only) actualizam o ledger do ano de cada mês.
   // A quota coberta = valor recebido + saldo usado − excesso (igual a quotaCobertaPorRecibo).
   if (data.tipo === 'quota' && !doc.excluirDeContagem && !doc.auditoria) {
     try {
       const quotaCoberta = quotaCobertaPorRecibo(doc);
-      await quotasLedger.registarPagamento(doc.tenantId, doc.mesReferencia, quotaCoberta);
+      const aloc = await quotasLedger.registarPagamento(doc.tenantId, doc.mesReferencia, quotaCoberta);
+      // v2.28 · guarda a distribuição por mês, para reverter exatamente no cancelamento
+      if (aloc && Object.keys(aloc).length) {
+        saved.quotaAlloc = aloc;
+        await store.setDoc('receipts', saved);
+      }
     } catch (e) {
       console.warn('[receipts] Falhou actualizar ledger de quotas:', e);
     }
@@ -234,7 +239,7 @@ export async function cancelar(receiptId, motivo) {
   if (original.tipo === 'quota' && !original.excluirDeContagem && !original.auditoria) {
     try {
       const quotaCoberta = quotaCobertaPorRecibo(original);
-      await quotasLedger.reverterPagamento(original.tenantId, original.mesReferencia, quotaCoberta);
+      await quotasLedger.reverterPagamento(original.tenantId, original.mesReferencia, quotaCoberta, original.quotaAlloc || null);
     } catch (e) {
       console.warn('[receipts] Falhou reverter ledger de quotas no cancelamento:', e);
     }
@@ -357,7 +362,7 @@ export function quotaCobertaPorRecibo(recibo) {
 export async function valorPagoNoMes(tenantId, mesRef) {
   // v1.0.34 · 2026 é servido pelo ledger explícito (fonte de verdade forçada).
   // Outros anos mantêm o cálculo derivado dos recibos.
-  const doLedger = await quotasLedger.valorPagoNoMes2026(tenantId, mesRef);
+  const doLedger = await quotasLedger.valorPagoNoMes(tenantId, mesRef);
   if (doLedger !== null) return doLedger;
 
   const recs = await recibosDeCondominoNoMes(tenantId, mesRef);

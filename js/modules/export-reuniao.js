@@ -64,7 +64,7 @@ export async function exportarReuniao(d, opts = {}) {
   folhaPermilagens(wb, d, nomes);
 
   wb.eachSheet(ws => { ws.pageSetup = { orientation: 'landscape' }; });
-  finalizarLivro(wb, `Contas ${d.ano}`);   // v2.27.4 · estilo comum
+  finalizarLivro(wb, `Contas ${d.ano}`);   // v2.28.5 · estilo comum
 
   const filename = `Contas_Condominio_AR24_${d.ano}_Reuniao.xlsx`;
   const buf = await wb.xlsx.writeBuffer();

@@ -87,7 +87,7 @@ export async function render(container) {
 
 async function renderAll() {
   const ano = state.ano;
-  const { saldo, receitas, despesas, saldoInicial, saldoInicialEstimado, saldoConhecido, diferenca, marco } = await saldoBanco.calcularSaldo(ano);
+  const { saldo, receitas, despesas, saldoInicial, saldoInicialEstimado, saldoConhecido, marco } = await saldoBanco.calcularSaldo(ano);
 
   // v2.19 · Bloco superior simplificado: o saldo calculado já bate com o BPI
   // (extrato BPI Net de 03/12/2026: 3.285,86 €), por isso deixa de haver o cartão

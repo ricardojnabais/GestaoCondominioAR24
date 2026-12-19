@@ -15,7 +15,11 @@
  */
 import * as store from '../store/local-store.js';
 
-const STATE_KEY = 'push_state';
+// v2.28.39 · o estado da subscrição é de CADA aparelho: fica no próprio aparelho (localStorage),
+// e não num documento partilhado em meta (que os condóminos nem podem escrever).
+const STATE_KEY = 'ar24:push_state';
+function lerEstadoLocal() { try { return JSON.parse(localStorage.getItem(STATE_KEY) || 'null'); } catch (e) { return null; } }
+function gravarEstadoLocal(o) { try { localStorage.setItem(STATE_KEY, JSON.stringify(o)); } catch (e) { /* sem armazenamento */ } }
 
 function urlBase64ToUint8Array(b64) {
   const padding = '='.repeat((4 - (b64.length % 4)) % 4);
@@ -103,7 +107,7 @@ export async function subscrever(opts) {
   }
 
   // Guardar estado local
-  await store.setDoc('meta', { id: STATE_KEY, ativo: true, tenantId: opts.tenantId, subscribedAt: Date.now(), endpoint: sub.endpoint });
+  gravarEstadoLocal({ ativo: true, tenantId: opts.tenantId, subscribedAt: Date.now(), endpoint: sub.endpoint });
 
   return { ok: true, subscription: sub };
 }
@@ -126,7 +130,7 @@ export async function dessubscrever(tenantId) {
     }
     await sub.unsubscribe();
   }
-  await store.setDoc('meta', { id: STATE_KEY, ativo: false, dessubscribedAt: Date.now() });
+  gravarEstadoLocal({ ativo: false, dessubscribedAt: Date.now() });
   return { ok: true };
 }
 
@@ -138,7 +142,7 @@ export async function estado() {
   if (!suporte) return { suporte: false };
   const perm = permissaoAtual();
   const sub = await obterSubscriptionAtual();
-  const state = await store.getDoc('meta', STATE_KEY);
+  const state = lerEstadoLocal();
   const cfg = await obterConfig();
   return {
     suporte: true,

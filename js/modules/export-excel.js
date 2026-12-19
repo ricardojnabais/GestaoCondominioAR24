@@ -14,6 +14,7 @@
 
 import * as store from '../store/local-store.js';
 import * as receipts from './receipts.js';
+import * as quotasLedger from './quotas-ledger.js';
 import * as despesas from './despesas.js';
 import * as analise from './analise.js';
 import * as planos from './planos.js';
@@ -94,7 +95,7 @@ export async function exportarOrcamentoAno(ano) {
 }
 
 async function downloadWorkbook(wb, filename) {
-  finalizarLivro(wb, filename.startsWith('Orcamento') ? 'Orçamento' : 'Contas do ano');   // v2.27.4
+  finalizarLivro(wb, filename.startsWith('Orcamento') ? 'Orçamento' : 'Contas do ano');   // v2.28.5
   const buf = await wb.xlsx.writeBuffer();
   const blob = new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
   const url = URL.createObjectURL(blob);
@@ -276,7 +277,7 @@ async function addFolhaQuotas(wb, ano) {
       const pago = await receipts.valorPagoNoMes(t.id, m);
       sheet.getCell(r, col).value = pago > 0 ? centavosToEur(pago) : null;
       pagoTotal += pago;
-      if (m <= curr) esperadoTotal += quotaMensal;
+      if (m <= curr) esperadoTotal += quotasLedger.quotaDoMes(t, m);
       col++;
     }
     const saldo = await receipts.saldoCondomino(t.id);
@@ -419,7 +420,6 @@ async function addFolhaDespesas(wb, ano) {
   sheet.getCell(r, 1).value = 'BREAKDOWN POR RÚBRICA';
   sheet.getCell(r, 1).font = { bold: true, size: 12, color: { argb: C.PRIMARY } };
   r++;
-  const headerBR = r;
   sheet.getCell(r, 1).value = 'Rúbrica';
   sheet.getCell(r, 2).value = 'Total';
   styleHeaderRow(sheet, r, 2);

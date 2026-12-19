@@ -13,7 +13,6 @@ import * as store from './store/local-store.js';
 import * as router from './ui/router.js';
 import { seedIfEmpty } from './store/seed-data.js';
 import { mountIconSprite } from './ui/icons.js';
-import { makePlaceholder } from './ui/placeholder.js';
 
 import * as loginPage from './ui/login.js';
 import * as adminHome from './ui/admin/home.js';
@@ -32,7 +31,6 @@ import * as adminComunicacoes from './ui/admin/comunicacoes.js';
 import * as adminUtilizadores from './ui/admin/utilizadores.js';
 import * as adminCondominos from './ui/admin/condominos.js';
 import * as adminImportarDados from './ui/admin/importar-dados.js';
-import * as adminNotificacoes from './ui/admin/notificacoes.js';
 import * as adminDespesasMensal from './ui/admin/despesas-mensal.js';
 import * as adminEmAberto from './ui/admin/em-aberto.js';
 import * as adminManutencao from './ui/admin/manutencao.js';
@@ -49,6 +47,7 @@ import * as adminSimulador from './ui/admin/simulador.js';
 import * as adminReunioes from './ui/admin/reunioes.js';
 import * as adminAcordos from './ui/admin/acordos.js';
 import * as adminSeguros from './ui/admin/seguros.js';
+import * as adminNotificacoes from './ui/admin/notificacoes.js';   // v2.28.39 (vinda da v2.27)
 import * as condominoAssembleia from './ui/condomino/assembleia.js';
 import * as adminReuniao from './ui/admin/reuniao.js';
 import * as adminFecho from './ui/admin/fecho.js';
@@ -56,7 +55,7 @@ import * as adminFecho from './ui/admin/fecho.js';
 // ─── Bootstrap ────────────────────────────────────────────
 
 async function main() {
-  console.log('[app] Gestão do Condomínio AR24 · v2.27.22 · produção');
+  console.log('[app] Gestão do Condomínio AR24 · v2.28.39 · produção');
   console.log('[app] Backend: Firestore (Via B · login seguro + RGPD)');
 
   // 1. Montar SVG sprite (ícones disponíveis para toda a app)
@@ -107,11 +106,12 @@ async function main() {
   router.register('admin/rubricas',        adminRubricas,        { requiresAuth: 'admin' });
   router.register('admin/avisos',          adminAvisos,          { requiresAuth: 'admin' });
   router.register('admin/declaracoes',     adminDeclaracoes,     { requiresAuth: 'admin' });
-  router.register('admin/simulador',       adminSimulador,       { requiresAuth: 'admin' });   // v2.27.21
-  router.register('admin/reunioes',        adminReunioes,        { requiresAuth: 'admin' });   // v2.27.21
-  router.register('admin/seguros',         adminSeguros,         { requiresAuth: 'admin' });   // v2.27.22
-  router.register('admin/acordos',         adminAcordos,         { requiresAuth: 'admin' });   // v2.27.21
-  router.register('condomino/assembleia',   condominoAssembleia,  { requiresAuth: 'condomino' });   // v2.27.21
+  router.register('admin/simulador',       adminSimulador,       { requiresAuth: 'admin' });   // v2.28.39
+  router.register('admin/reunioes',        adminReunioes,        { requiresAuth: 'admin' });   // v2.28.39
+  router.register('admin/notificacoes',    adminNotificacoes,    { requiresAuth: 'admin' });   // v2.28.39
+  router.register('admin/seguros',         adminSeguros,         { requiresAuth: 'admin' });   // v2.28.39
+  router.register('admin/acordos',         adminAcordos,         { requiresAuth: 'admin' });   // v2.28.39
+  router.register('condomino/assembleia',   condominoAssembleia,  { requiresAuth: 'condomino' });   // v2.28.39
   router.register('admin/planos',          adminPlanos,          { requiresAuth: 'admin' });
   router.register('admin/analise',         adminAnalise,         { requiresAuth: 'admin' });
   router.register('admin/orcamento',       adminOrcamento,       { requiresAuth: 'admin' });
@@ -122,7 +122,6 @@ async function main() {
   router.register('admin/utilizadores',    adminUtilizadores,    { requiresAuth: 'admin' });
   router.register('admin/condominos',      adminCondominos,      { requiresAuth: 'admin' });
   router.register('admin/importar-dados',  adminImportarDados,   { requiresAuth: 'admin' });
-  router.register('admin/notificacoes',    adminNotificacoes,    { requiresAuth: 'admin' });
   router.register('admin/despesas-mensal', adminDespesasMensal,  { requiresAuth: 'admin' });
   router.register('admin/em-aberto',       adminEmAberto,        { requiresAuth: 'admin' });
   router.register('admin/reuniao',         adminReuniao,         { requiresAuth: 'admin' });  // v2.12
@@ -130,11 +129,6 @@ async function main() {
   router.register('admin/consultar',       adminRecibos,         { requiresAuth: 'admin' });  // alias
 
   router.register('condomino/comunicacoes', condominoComunicacoes, { requiresAuth: 'condomino' });
-
-  // Rotas placeholder (a implementar nas próximas fases)
-  router.register('admin/quotas-nova',  makePlaceholder('Inserir Quota', 'Modal · Registar Pagamento'), { requiresAuth: 'admin' });
-  router.register('admin/despesa-nova', makePlaceholder('Inserir Pagamento', 'Despesa do condomínio'),  { requiresAuth: 'admin' });
-  router.register('admin/config',       makePlaceholder('Definições', 'Configurações da app'),          { requiresAuth: 'admin' });
 
   // 5. Rota inicial
   // Se há hash na URL e está autenticado, vai para esse hash; senão para login.

@@ -15,9 +15,8 @@ import * as reunioes from '../../modules/reunioes.js';
 import * as seguros from '../../modules/seguros.js';
 import * as segUI from '../seguro-ui.js';
 import * as comunicacoes from '../../modules/comunicacoes.js';
-import * as push from '../../modules/push.js';
 import * as condominioInfo from '../../modules/condominio-info.js';
-import { icon } from '../icons.js';
+
 import { formatMoney, formatDate, currentMonthRef, monthsOfYear } from '../../utils/format.js';
 
 /** IBAN do condomínio (reserva, se ainda não estiver em Dados do condomínio). */
@@ -53,10 +52,10 @@ export async function render(container) {
   const currMes = currentMonthRef();
   const meses = monthsOfYear(ano).filter(m => m <= currMes);
   const hoje = new Date();
-  let pagoYTD = 0, totalAtraso = 0, totalAPagamento = 0;
+  let totalAtraso = 0, totalAPagamento = 0;
   for (const m of meses) {
+    const quotaMensal = quotasLedger.quotaDoMes(tenant, m);   // v2.28
     const pago = await receipts.valorPagoNoMes(tenantId, m);
-    pagoYTD += pago;
     const estado = quotasLedger.estadoQuotaMref({
       pago_centimos: pago, quota_centimos: quotaMensal, mref: m, hoje,
     });
@@ -70,25 +69,6 @@ export async function render(container) {
       .filter(d => d.tenantId === tenantId)
       .reduce((s, d) => s + (d.valor_centimos || 0), 0);
   } catch (e) { /* silencioso · não bloqueia o início */ }
-  let statusLabel, statusCls, statusVal;
-  if (saldo > 0) {
-    statusLabel = 'Saldo a favor';
-    statusCls = 'kpi-green';
-    statusVal = formatMoney(saldo);
-  } else if (totalAtraso > 0) {
-    statusLabel = 'Em atraso';
-    statusCls = 'kpi-red';
-    statusVal = '−' + formatMoney(totalAtraso);
-  } else if (totalAPagamento > 0) {
-    statusLabel = 'A pagamento (até dia 8)';
-    statusCls = 'kpi-blue';
-    statusVal = formatMoney(totalAPagamento);
-  } else {
-    statusLabel = 'Quotas em dia';
-    statusCls = 'kpi-green';
-    statusVal = '✓';
-  }
-
   // ── v2.24 · Portal redesenhado (letra e botões grandes, menos escolhas) ──
   const cond = await condominioInfo.obter().catch(() => ({}));
   const iban = (cond?.iban || IBAN_RESERVA).trim();
@@ -97,13 +77,14 @@ export async function render(container) {
   let ultimoPago = null;
   for (const m of monthsOfYear(ano)) {
     const pago = await receipts.valorPagoNoMes(tenantId, m);
-    if (quotaMensal > 0 && pago >= quotaMensal - 100) ultimoPago = m; else if (m <= currMes) break;
+    const q = quotasLedger.quotaDoMes(tenant, m);
+    if (q > 0 && pago >= q - 100) ultimoPago = m; else if (m <= currMes) break;
   }
   let proximo = null;
   for (const m of [...monthsOfYear(ano), ...monthsOfYear(String(Number(ano) + 1))]) {
     if (m < currMes) continue;
     const pago = await receipts.valorPagoNoMes(tenantId, m);
-    const q = m.startsWith(ano) ? quotaMensal : (tenant?.rentByYear?.[m.slice(0, 4)] || quotaMensal);
+    const q = quotasLedger.quotaDoMes(tenant, m) || quotaMensal;
     if (q > 0 && pago < q - 100) { proximo = { mes: m, valor: q - pago }; break; }
   }
 
@@ -246,103 +227,7 @@ export async function render(container) {
   // renderPushBanner(container, tenantId, tenantName).catch(e => console.warn('push banner:', e));
 }
 
-async function renderPushBanner(container, tenantId, tenantName) {
-  const el = container.querySelector('#push-banner');
-  if (!el) return;
 
-  const st = await push.estado();
-
-  // Backend não configurado · esconder banner (admin ainda não preparou)
-  if (!st.configurado) return;
-
-  // Browser sem suporte
-  if (!st.suporte) {
-    el.style.display = 'block';
-    el.innerHTML = `
-      <div class="push-warn">
-        <strong>Aviso:</strong> este browser não suporta notificações.
-        Em iOS instala a app no ecrã principal (Partilhar → "Adicionar ao Ecrã Principal").
-      </div>`;
-    return;
-  }
-
-  // iPhone Safari não instalado como PWA · push não funciona
-  const isIOS = /iPhone|iPad|iPod/.test(navigator.userAgent);
-  if (isIOS && !st.pwaInstalada) {
-    el.style.display = 'block';
-    el.innerHTML = `
-      <div class="push-warn">
-        <strong>📱 Para receber notificações no iPhone:</strong>
-        toca em <strong>Partilhar</strong> ↑ no Safari e escolhe
-        <strong>"Adicionar ao Ecrã Principal"</strong>. Depois abre a app pelo ícone.
-      </div>`;
-    return;
-  }
-
-  // Já inscrito · botão discreto para desativar
-  if (st.inscrito && st.permissao === 'granted') {
-    el.style.display = 'block';
-    el.innerHTML = `
-      <div class="push-ok">
-        <span>✓ Notificações ativas neste dispositivo</span>
-        <button class="btn-link" id="push-off">Desativar</button>
-      </div>`;
-    el.querySelector('#push-off').addEventListener('click', async () => {
-      if (!confirm('Desativar notificações neste dispositivo?')) return;
-      const r = await push.dessubscrever(tenantId);
-      if (r.ok) renderPushBanner(container, tenantId, tenantName);
-    });
-    return;
-  }
-
-  // Permissão negada · indicação para reverter
-  if (st.permissao === 'denied') {
-    el.style.display = 'block';
-    el.innerHTML = `
-      <div class="push-warn">
-        Notificações foram bloqueadas. Vai a Definições do iOS → Notificações → AR24 e ativa.
-      </div>`;
-    return;
-  }
-
-  // Estado normal · CTA para subscrever
-  el.style.display = 'block';
-  el.innerHTML = `
-    <div class="push-cta">
-      <div class="push-cta-text">
-        <strong>🔔 Receber notificações</strong>
-        <span>Avisos de novas comunicações do condomínio.</span>
-      </div>
-      <button class="btn primary" id="push-on">Ativar</button>
-    </div>`;
-  el.querySelector('#push-on').addEventListener('click', async () => {
-    const btn = el.querySelector('#push-on');
-    btn.disabled = true; btn.textContent = 'A ativar…';
-    try {
-      const r = await push.subscrever({
-        tenantId, tenantName,
-        deviceLabel: detetarDevice()
-      });
-      if (r.ok) {
-        renderPushBanner(container, tenantId, tenantName);
-      } else {
-        alert('Não foi possível ativar: ' + r.error);
-        btn.disabled = false; btn.textContent = 'Ativar';
-      }
-    } catch (e) {
-      alert('Erro: ' + e.message);
-      btn.disabled = false; btn.textContent = 'Ativar';
-    }
-  });
-}
-
-function detetarDevice() {
-  const ua = navigator.userAgent;
-  if (/iPhone/.test(ua)) return 'iPhone';
-  if (/iPad/.test(ua)) return 'iPad';
-  if (/Android/.test(ua)) return 'Android';
-  return 'Web';
-}
 
 function nomeMes(m) {
   return ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'][m - 1];

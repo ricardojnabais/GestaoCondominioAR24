@@ -12,7 +12,6 @@
  */
 
 import { letraFracao, fracaoPorExtenso } from '../utils/format.js';
-import * as store from '../store/local-store.js';
 import * as condominioInfo from './condominio-info.js';
 
 const COR_AZUL = [30, 84, 199];

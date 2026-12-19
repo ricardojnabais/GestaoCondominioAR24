@@ -136,44 +136,6 @@ export async function atualizarSaldoConhecido({ dataISO, total_centimos, contaOr
 }
 
 /**
- * Marca início de gestão e define saldo inicial do ano de marco.
- * @param {string} dataISO - "YYYY-MM-DD"
- * @param {number} saldoInicial_centimos
- */
-export async function marcarInicioGestao(dataISO, saldoInicial_centimos) {
-  const meta = (await store.getDoc('meta', 'config')) || { id: 'config' };
-  const ano = dataISO.slice(0, 4);
-
-  meta.dataInicioGestao = dataISO;
-  meta.saldoInicial = meta.saldoInicial || {};
-  meta.saldoInicial[ano] = saldoInicial_centimos;
-  await store.setDoc('meta', meta);
-
-  // Marcar recibos, despesas, outros pré-marco com excluirDoSaldo=true
-  const allReceipts = await store.listDocs('receipts');
-  for (const r of allReceipts) {
-    if (r.data && r.data < dataISO && !r.excluirDoSaldo) {
-      r.excluirDoSaldo = true;
-      await store.setDoc('receipts', r);
-    }
-  }
-  const allDespesas = await store.listDocs('pagamentosDespesa');
-  for (const d of allDespesas) {
-    if (d.data && d.data < dataISO && !d.excluirDoSaldo) {
-      d.excluirDoSaldo = true;
-      await store.setDoc('pagamentosDespesa', d);
-    }
-  }
-  const allOutros = await store.listDocs('outrosRecebimentos');
-  for (const o of allOutros) {
-    if (o.data && o.data < dataISO && !o.excluirDoSaldo) {
-      o.excluirDoSaldo = true;
-      await store.setDoc('outrosRecebimentos', o);
-    }
-  }
-}
-
-/**
  * v2.17 · Saldo no fim de cada mês, dos últimos `n` meses até ao mês corrente.
  * Começa no mês de início de gestão (antes disso não há saldo fiável na app).
  * @returns {Promise<Array<{mes:'YYYY-MM', saldo_centimos:number}>>}

@@ -38,10 +38,10 @@ export async function kpisYTD(ano) {
   };
 
   for (const t of tenants) {
-    const quotaMensal = t.rentByYear?.[ano] || 0;
     let atrasoTenant = 0;
 
     for (const m of months) {
+      const quotaMensal = quotasLedger.quotaDoMes(t, m);   // v2.28
       const pago = await receipts.valorPagoNoMes(t.id, m);
       recebidoYTD += pago;
 
@@ -82,7 +82,7 @@ export async function kpisYTD(ano) {
     ano,
     esperadoYTD_centimos: esperadoYTD,
     recebidoYTD_centimos: recebidoYTD,
-    recebidoVencido_centimos: recebidoVencido,   // v2.27.8 · base da taxa de cobrança
+    recebidoVencido_centimos: recebidoVencido,   // v2.28.13 · base da taxa de cobrança
     outrosRecYTD_centimos: outrosRec,
     despesasYTD_centimos: despesasYTD,
     saldoBancarioAtual_centimos: saldo,
@@ -213,35 +213,6 @@ export async function topAtrasos(ano, limit = 5) {
 
   lista.sort((a, b) => b.emFalta_centimos - a.emFalta_centimos);
   return lista.slice(0, limit);
-}
-
-/**
- * KPIs do MÊS CORRENTE (para o dashboard):
- *  - despesasMes_centimos: total de despesas com data no mês atual.
- *  - quotasRecebidasMTD_centimos: total de recibos do tipo 'quota' com data
- *    entre o dia 1 do mês e hoje (month-to-date).
- * Ambos usam o campo `data` (ISO YYYY-MM-DD) e comparam o prefixo do mês.
- */
-export async function kpisMes() {
-  const mesAtual = currentMonthRef();  // 'YYYY-MM'
-
-  // Despesas pagas no mês corrente (todas as rubricas)
-  const todasDespesas = await despesas.listar({});
-  const despesasMes = todasDespesas
-    .filter(d => (d.data || '').startsWith(mesAtual))
-    .reduce((s, d) => s + (d.valor_centimos || 0), 0);
-
-  // Quotas recebidas MTD (recibos tipo 'quota', não cancelados, data neste mês)
-  const todosRecibos = await receipts.listar({});
-  const quotasMTD = todosRecibos
-    .filter(r => r.tipo === 'quota' && !r.cancelado && (r.data || '').startsWith(mesAtual))
-    .reduce((s, r) => s + (r.valor_centimos || 0), 0);
-
-  return {
-    mes: mesAtual,
-    despesasMes_centimos: despesasMes,
-    quotasRecebidasMTD_centimos: quotasMTD,
-  };
 }
 
 /**

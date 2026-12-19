@@ -76,15 +76,6 @@ export function formatMonth(monthRef, short = false) {
 }
 
 /**
- * Mês ano "2026-05" → "Mai/26"
- */
-export function formatMonthShort(monthRef) {
-  if (!monthRef) return '—';
-  const [y, m] = monthRef.split('-');
-  return `${MESES_PT[parseInt(m) - 1]}/${y.slice(2)}`;
-}
-
-/**
  * Hoje em formato ISO YYYY-MM-DD
  */
 export function todayISO() {
@@ -114,13 +105,6 @@ export function monthsOfYear(year) {
 }
 
 /**
- * Compara dois month refs (-1, 0, 1)
- */
-export function compareMonthRef(a, b) {
-  return a.localeCompare(b);
-}
-
-/**
  * Próximo mês YYYY-MM
  */
 export function nextMonth(monthRef) {
@@ -128,30 +112,6 @@ export function nextMonth(monthRef) {
   m++;
   if (m > 12) { m = 1; y++; }
   return `${y}-${String(m).padStart(2, '0')}`;
-}
-
-/**
- * Mês anterior YYYY-MM
- */
-export function prevMonth(monthRef) {
-  let [y, m] = monthRef.split('-').map(Number);
-  m--;
-  if (m < 1) { m = 12; y--; }
-  return `${y}-${String(m).padStart(2, '0')}`;
-}
-
-/**
- * Gera array contínuo de meses entre dois month refs (inclusive)
- */
-export function monthsBetween(from, to) {
-  const result = [];
-  let curr = from;
-  while (curr <= to) {
-    result.push(curr);
-    curr = nextMonth(curr);
-    if (result.length > 240) break;  // safety: máx 20 anos
-  }
-  return result;
 }
 
 /**
@@ -177,6 +137,7 @@ export function ordemFracao(fr = '') {
 export function compararFracao(a, b) {
   return ordemFracao(a) - ordemFracao(b) || String(a || '').localeCompare(String(b || ''));
 }
+
 
 /**
  * Letra da fração na caderneta predial (Av. Amália Rodrigues, 24):

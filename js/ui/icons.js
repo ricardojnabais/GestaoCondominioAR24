@@ -95,6 +95,7 @@ export const ICON_SPRITE_HTML = `
     </symbol>
 
     <!-- LOGO completo · CONDOMÍNIO AR24 · AMÁLIA RODRIGUES 24 -->
+    <!-- v2.28.16 · logótipo oficial na cor da app (assets/logo-ar24-azul.png, 419×308) -->
     <symbol id="logo-full" viewBox="0 0 419 308">
       <image href="assets/logo-ar24-azul.png" x="0" y="0" width="419" height="308"/>
     </symbol>

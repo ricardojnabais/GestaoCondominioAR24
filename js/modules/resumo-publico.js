@@ -43,7 +43,7 @@ export async function publicar(ano = String(new Date().getFullYear())) {
   const mref = `${a}-${String(mesNum).padStart(2, '0')}`;
   let pagasMes = 0, comQuota = 0;
   for (const t of ativos) {
-    const q = t.rentByYear?.[a] || 0;
+    const q = quotasLedger.quotaDoMes(t, mref);
     if (!q) continue;
     comQuota++;
     const pago = (await quotasLedger.valorPagoNoMes(t.id, mref)) ?? 0;

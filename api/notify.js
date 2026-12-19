@@ -28,7 +28,7 @@ export default async function handler(req, res) {
   if (req.method !== 'POST') return res.status(405).end();
 
   // Auth admin
-  if (ADMIN_API_KEY && req.headers['x-api-key'] !== ADMIN_API_KEY) {
+  if (!ADMIN_API_KEY || req.headers['x-api-key'] !== ADMIN_API_KEY) {   // v2.28.39 · sem chave definida = recusar
     return res.status(401).json({ error: 'x-api-key inválida' });
   }
 

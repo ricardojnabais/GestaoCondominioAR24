@@ -10,9 +10,8 @@ import * as store from '../../store/local-store.js';
 import * as router from '../router.js';
 import * as receipts from '../../modules/receipts.js';
 import * as quotasLedger from '../../modules/quotas-ledger.js';
-import * as planos from '../../modules/planos.js';
 import * as condominioInfo from '../../modules/condominio-info.js';
-import { icon } from '../icons.js';
+
 import * as recibosUI from './recibos.js';
 import { formatMoney, currentMonthRef, monthsOfYear } from '../../utils/format.js';
 
@@ -36,10 +35,10 @@ export async function render(container) {
   const saldo = await receipts.saldoCondomino(tenantId);
 
   // Status de cada mês
-  let pagoYTD = 0, esperadoYTD = 0;
-  let totalAtraso = 0, totalAPagamento = 0;
+  let totalAtraso = 0;
   const matriz = [];
   for (const m of months) {
+    const quotaMensal = quotasLedger.quotaDoMes(tenant, m);   // v2.28
     const pago = await receipts.valorPagoNoMes(tenantId, m);
     const mesNum = parseInt(m.split('-')[1], 10);
     // v1.0.40 · estado com tolerância do dia 8
@@ -48,21 +47,10 @@ export async function render(container) {
     });
     matriz.push({ mes: m, mesNum, mesNome: MES_NOMES[mesNum - 1], pago, status });
     if (status === 'atraso')      totalAtraso += Math.max(0, quotaMensal - pago);
-    if (status === 'a_pagamento') totalAPagamento += Math.max(0, quotaMensal - pago);
-    if (m <= curr) {
-      pagoYTD += pago;
-      esperadoYTD += quotaMensal;
-    }
   }
 
   // Planos do próprio (com prestações pendentes)
   const planosOwn = await listarPlanosCondomino(tenantId);
-
-  let statusGeral;
-  if (saldo > 0) statusGeral = { label: 'Saldo a favor', val: formatMoney(saldo), cls: 'kpi-green' };
-  else if (totalAtraso > 0) statusGeral = { label: 'Em atraso', val: '−' + formatMoney(totalAtraso), cls: 'kpi-red' };
-  else if (totalAPagamento > 0) statusGeral = { label: 'A pagamento (até dia 8)', val: formatMoney(totalAPagamento), cls: 'kpi-blue' };
-  else statusGeral = { label: 'Em dia', val: '✓', cls: 'kpi-green' };
 
   // v2.24 · separador ativo (Quotas | Recibos); "Os Meus Recibos" redireciona para aqui
   let tab = 'quotas';
@@ -79,7 +67,7 @@ export async function render(container) {
           </button>
           <div>
             <h1 class="pt-h1">A minha conta</h1>
-            <div class="pt-frac">${escapeHtml(tenant?.fraction || '')} · quota ${formatMoney(quotaMensal)}/mês</div>
+            <div class="pt-frac">${escapeHtml(tenant?.fraction || '')} · quota ${quotaTxt(tenant, state.ano, quotaMensal)}</div>
           </div>
         </div>
 
@@ -209,4 +197,13 @@ async function listarPlanosCondomino(tenantId) {
 
 function escapeHtml(s) {
   return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+/** "48,00 €/mês" ou "48,00 € → 52,00 €/mês desde abril" (v2.28). */
+function quotaTxt(tenant, ano, atual) {
+  const alt = quotasLedger.alteracaoQuota(tenant, ano);
+  if (alt && alt.desdeMes > 1 && alt.anterior !== atual) {
+    return `${formatMoney(alt.anterior)} → ${formatMoney(atual)}/mês desde ${MES_NOMES[alt.desdeMes - 1].toLowerCase()}`;
+  }
+  return `${formatMoney(atual)}/mês`;
 }

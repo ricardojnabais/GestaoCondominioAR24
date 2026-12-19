@@ -15,7 +15,7 @@
  * mais lentos.
  */
 
-const CACHE_VERSION = 'ar24-v2.27.22';
+const CACHE_VERSION = 'ar24-v2.28.39';
 const ASSETS_TO_PRECACHE = [
   './',
   './index.html',
@@ -96,20 +96,18 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
-// ─── Push Notifications · v1.0.17 ──────────────────────────────────────
+// ─── Notificações push (v1.0.17 · trazidas para a v2.28.39) ─────────────
 self.addEventListener('push', (event) => {
   if (!event.data) return;
   let payload;
   try { payload = event.data.json(); }
   catch { payload = { title: 'AR24', body: event.data.text() }; }
-
-  const { title = 'Condomínio AR24', body = '', url = '/', timestamp = Date.now() } = payload;
-
+  const { title = 'Condomínio AR24', body = '', url = './', timestamp = Date.now() } = payload;
   event.waitUntil(
     self.registration.showNotification(title, {
       body,
-      icon: 'icon192.png',
-      badge: 'icon192.png',
+      icon: 'assets/icon-192.png',
+      badge: 'assets/icon-192.png',
       tag: 'ar24-msg-' + timestamp,
       data: { url, timestamp },
       vibrate: [120, 60, 120],
@@ -120,10 +118,9 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close();
-  const url = event.notification.data?.url || '/';
+  const url = event.notification.data?.url || './';
   event.waitUntil(
     clients.matchAll({ type: 'window', includeUncontrolled: true }).then((wins) => {
-      // Se já há janela aberta, foca · senão abre
       for (const w of wins) {
         if (w.url.includes(self.location.origin)) {
           w.focus();

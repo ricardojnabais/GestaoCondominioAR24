@@ -63,7 +63,7 @@ export async function gerarReciboPDF(reciboId, operatorName) {
   const extra = await prepararExtra(recibo, tenant).catch(e => { console.warn('[export-pdf] detalhe:', e); return {}; });
 
   extra.codigo = codigoVerificacao(recibo);   // v2.28.11
-  extra.logo = await carregarLogo();           // v2.27.12 · símbolo AR24 no canto superior esquerdo
+  extra.logo = await carregarLogo();           // v2.28.17 · símbolo AR24 no canto superior esquerdo
 
   const doc = new jsPDF('p', 'mm', 'a4');
   desenharRecibo(doc, recibo, tenant, cond, descricao, extra);
@@ -95,9 +95,6 @@ export async function gerarReciboPDF(reciboId, operatorName) {
   return filename;
 }
 
-// Produção v2.27 · quota anual única (a quota por mês chega com a v2.28)
-const quotaMes = (t, mref) => (typeof quotasLedger.quotaDoMes === 'function' ? quotasLedger.quotaDoMes(t, mref) : (t?.rentByYear?.[String(mref).slice(0, 4)] || 0));
-
 const MESES_MIN = ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'];
 const nomeMes = (mref) => { const [y, m] = String(mref).split('-'); return `${MESES_MIN[parseInt(m, 10) - 1]} de ${y}`; };
 
@@ -118,7 +115,7 @@ async function prepararExtra(recibo, tenant) {
     }
     for (const m of meses) {
       const v = aloc[m] || 0; if (!v) continue;
-      const q = quotaMes(tenant, m);
+      const q = quotasLedger.quotaDoMes(tenant, m);
       let texto = `Quota de ${nomeMes(m)}`;
       if (q && v < q - 100) {
         const pagoTotal = await receiptsMod.valorPagoNoMes(recibo.tenantId, m).catch(() => 0);
@@ -133,7 +130,7 @@ async function prepararExtra(recibo, tenant) {
     let pagas = 0, comQuota = 0;
     for (let m = 1; m <= 12; m++) {
       const mref = `${ano}-${String(m).padStart(2, '0')}`;
-      const q = quotaMes(tenant, mref);
+      const q = quotasLedger.quotaDoMes(tenant, mref);
       if (!q) continue;
       comQuota++;
       const pago = await receiptsMod.valorPagoNoMes(recibo.tenantId, mref).catch(() => 0);
