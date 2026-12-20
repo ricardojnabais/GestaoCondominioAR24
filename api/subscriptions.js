@@ -1,41 +1,16 @@
 /**
- * GET /api/subscriptions
- * Lista resumida das subscriptions (para o admin ver quem aderiu).
- * Requer x-api-key.
+ * AR24 · API de notificações push · DESLIGADA (v2.28.42)
+ * Regra de segurança 4: todos os endpoints têm de verificar o token Firebase no
+ * servidor (verifyIdToken) e tirar o tenantId do token, nunca do pedido.
+ * Até essa versão existir, o endpoint responde 503 e não lê nem guarda nada.
  */
-import { kv } from '@vercel/kv';
+const ORIGEM = 'https://ricardojnabais.github.io';
 
-const ADMIN_API_KEY = process.env.ADMIN_API_KEY;
-
-export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Headers', 'x-api-key');
-  if (req.method === 'OPTIONS') return res.status(200).end();
-  if (req.method !== 'GET') return res.status(405).end();
-
-  if (!ADMIN_API_KEY || req.headers['x-api-key'] !== ADMIN_API_KEY) {   // v2.28.39 · sem chave definida = recusar
-    return res.status(401).json({ error: 'x-api-key inválida' });
-  }
-
-  try {
-    const allKeys = await kv.smembers('subscriptions:all');
-    if (!allKeys || allKeys.length === 0) return res.status(200).json({ subscriptions: [] });
-
-    const subs = [];
-    for (const k of allKeys) {
-      const rec = await kv.get(k);
-      if (rec) {
-        subs.push({
-          tenantId: rec.tenantId,
-          tenantName: rec.tenantName,
-          deviceLabel: rec.deviceLabel,
-          createdAt: rec.createdAt,
-          lastSeenAt: rec.lastSeenAt
-        });
-      }
-    }
-    return res.status(200).json({ subscriptions: subs });
-  } catch (e) {
-    return res.status(500).json({ error: e.message });
-  }
+export default function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', ORIGEM);
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  return res.status(503).json({ error: 'Notificações push desativadas temporariamente.' });
 }

@@ -1,12 +1,16 @@
 /**
- * GET /api/vapid-public
- * Retorna a chave pública VAPID (necessária pelo cliente para criar subscriptions).
+ * AR24 · API de notificações push · DESLIGADA (v2.28.42)
+ * Regra de segurança 4: todos os endpoints têm de verificar o token Firebase no
+ * servidor (verifyIdToken) e tirar o tenantId do token, nunca do pedido.
+ * Até essa versão existir, o endpoint responde 503 e não lê nem guarda nada.
  */
-export default async function handler(req, res) {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Cache-Control', 'public, max-age=3600');
-  if (req.method !== 'GET') return res.status(405).end();
-  return res.status(200).json({
-    publicKey: process.env.VAPID_PUBLIC_KEY || null
-  });
+const ORIGEM = 'https://ricardojnabais.github.io';
+
+export default function handler(req, res) {
+  res.setHeader('Access-Control-Allow-Origin', ORIGEM);
+  res.setHeader('Vary', 'Origin');
+  res.setHeader('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  return res.status(503).json({ error: 'Notificações push desativadas temporariamente.' });
 }
