@@ -23,6 +23,7 @@ import * as seguros from '../../modules/seguros.js';
 import * as migracoes from '../../modules/migracoes.js';
 import * as resumoPublico from '../../modules/resumo-publico.js';
 import { escHtml } from '../../utils/html.js';
+import * as motion from '../motion.js';
 
 export async function render(container) {
   const session = auth.getSession();
@@ -52,7 +53,7 @@ export async function render(container) {
           <div class="ck-date">${dataHoje()} · Exercício ${new Date().getFullYear()}</div>
         </section>
         <!-- v2.28.13 · painel novo (aprovado no canvas): números coerentes, atenção à direita no PC -->
-        <div class="dh" id="home-kpis"><div class="dh-card">A carregar…</div></div>
+        <div class="dh" id="home-kpis" aria-busy="true">${motion.esqueletoAdmin()}</div>
       </main>
     </div>
   `;
@@ -293,6 +294,11 @@ async function refreshSaldo(container, naoLidas = 0) {
       ${dg.barrasMensais(meses.map(m => m.mes), series, { altura: 260 })}
       <div class="dh-mut">Passe o rato (ou toque) nas barras para ver os valores · detalhe em Análise ›</div>
     </a>
+    ${evol.length > 1 ? `<a class="dh-card dh-evol" data-route="admin/banco" href="#">
+      <div class="dh-row"><span class="dh-lbl">Evolução do saldo bancário · fim de cada mês</span><span class="dh-mut">${evol.length} meses</span></div>
+      ${dg.linhaSaldo(evol.map(p => ({ mes: p.mes, valor_centimos: p.saldo_centimos })), { largura: 760, altura: 220 })}
+      <div class="dh-mut">Passe o rato (ou toque) nos meses para ver o saldo · detalhe em Situação bancária ›</div>
+    </a>` : ''}
     <section class="dh-card dh-aten">
       <span class="dh-lbl">Precisa de atenção</span>
       <div class="ck-alerts">${atencao}</div>
@@ -308,6 +314,9 @@ async function refreshSaldo(container, naoLidas = 0) {
       <div id="ck-portal" class="ck-portal" style="text-align:left">${portalAntes || 'A atualizar o portal dos condóminos…'}</div>
     </section>
   `;
+
+  el.removeAttribute('aria-busy');
+  motion.animarPainel(el);
 
   el.querySelectorAll('[data-route]').forEach(node => {
     node.addEventListener('click', (e) => {
