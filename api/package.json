@@ -1,7 +1,0 @@
-{
-  "name": "ar24-push-api",
-  "version": "2.0.0",
-  "private": true,
-  "type": "module",
-  "description": "Endpoints de notificações push · desligados até haver autenticação por token (regra de segurança 4)"
-}
