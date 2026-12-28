@@ -12,6 +12,7 @@ import * as router from '../router.js';
 import { icon } from '../icons.js';
 import * as seguros from '../../modules/seguros.js';
 import * as segUI from '../seguro-ui.js';
+import * as dialogo from '../dialogo.js';
 
 let containerRef = null;
 
@@ -112,12 +113,14 @@ async function renderBody(tenantId) {
           </div>
           <div id="msg-pwd"></div>
         </div>
+        <button type="button" class="btn v3-sair-conta" id="logout-btn">Terminar sessão</button>   <!-- v03.01 · saiu do Início -->
       </main>
     </div>
   `;
 
   containerRef.querySelector('#brand').addEventListener('click', () => router.navigate('condomino/home'));
   containerRef.querySelector('#back-home').addEventListener('click', () => router.navigate('condomino/home'));
+  containerRef.querySelector('#logout-btn').addEventListener('click', () => { auth.logout(); router.navigate('login'); });
 
   containerRef.querySelector('#btn-save-telefone').addEventListener('click', () => saveTelefone(tenantId));
   containerRef.querySelector('#btn-save-pwd').addEventListener('click', () => savePassword(tenantId));
@@ -146,7 +149,7 @@ function ligarSeguros(tenantId, tenant) {
   containerRef.querySelector('#seg-novo').addEventListener('click', () => abrir({ objeto: 'edificio', incendio: true }));
   containerRef.querySelectorAll('[data-seg-edit]').forEach(b => b.addEventListener('click', () => abrir((tenant.seguros || []).find(a => a.id === b.dataset.segEdit))));
   containerRef.querySelectorAll('[data-seg-del]').forEach(b => b.addEventListener('click', async () => {
-    if (!confirm('Remover esta apólice?')) return;
+    if (!await dialogo.confirmar('Remover esta apólice?')) return;
     try { await seguros.removerApolice(tenantId, b.dataset.segDel); await renderBody(tenantId); }
     catch (err) { showMsg('#msg-seg', err.message || 'Erro ao remover.', 'error'); }
   }));

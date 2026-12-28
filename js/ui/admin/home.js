@@ -9,13 +9,11 @@ import * as saldoBanco from '../../modules/saldo-banco.js';
 import * as analise from '../../modules/analise.js';
 import * as comunicacoes from '../../modules/comunicacoes.js';
 import * as modalRP from '../modal-registar-pagamento.js';
-import * as modalND from '../modal-nova-despesa.js';
 import { icon } from '../icons.js';
 import { formatMoney, formatDate } from '../../utils/format.js';
 import * as orcamento from '../../modules/orcamento.js';
 import * as quotasLedger from '../../modules/quotas-ledger.js';
 import * as dg from '../dash-graficos.js';
-import { GRUPOS_ADMIN } from '../drawer.js';
 import * as manut from '../../modules/manutencoes.js';
 import * as emAberto from '../../modules/em-aberto.js';
 import * as contasAbertas from '../../modules/contas-abertas.js';
@@ -25,6 +23,8 @@ import * as resumoPublico from '../../modules/resumo-publico.js';
 import { escHtml } from '../../utils/html.js';
 import * as motion from '../motion.js';
 import * as gaugeOrc from '../gauge-orc.js';
+import * as dialogo from '../dialogo.js';
+import * as exercicio from '../../modules/exercicio.js';
 
 export async function render(container) {
   const session = auth.getSession();
@@ -64,6 +64,11 @@ export async function render(container) {
     const feitas = await migracoes.correrPendentes(operatorName);
     for (const f of feitas) avisarMigracao(f);
   } catch (e) { console.warn('[home] migrações:', e); }
+  // v03.01 · regra de 1 de janeiro: sem orçamento aprovado, quotas do ano = as do ano anterior (provisórias)
+  try {
+    const r = await exercicio.garantirQuotasProvisorias(new Date().getFullYear(), operatorName);
+    if (r.copiadas) console.log('[quotas] provisórias definidas:', r.copiadas);
+  } catch (e) { console.warn('[home] quotas provisórias:', e); }
   // v2.28.38 · privacidade: dados privados fora de meta/config e cópias do ledger por condómino
   try {
     const { sincronizarPrivacidade } = await import('../../store/local-store.js');
@@ -78,15 +83,15 @@ export async function render(container) {
     .then(() => {
       const st = resumoPublico.estadoUltimaPublicacao;
       if (portalEl) portalEl.innerHTML = `✓ Portal dos condóminos atualizado às ${new Date().toLocaleTimeString('pt-PT', { hour: '2-digit', minute: '2-digit' })}` +
-        (st?.erros?.length ? ` <span style="color:#B45309">(aviso: ${st.erros.join(' · ')})</span>` : '');
+        (st?.erros?.length ? ` <span style="color:#92400E">(aviso: ${st.erros.join(' · ')})</span>` : '');
     })
     .catch(e => {
       console.warn('[home] resumo público:', e);
       if (portalEl) portalEl.innerHTML = `<span style="color:#B91C1C">⚠ O portal dos condóminos não foi atualizado: ${escapeHtml(e.message || String(e))}</span>`;
     });
 
-  container.querySelector('#hamburger').addEventListener('click', () => {
-    if (confirm('Terminar sessão?')) {
+  container.querySelector('#hamburger').addEventListener('click', async () => {
+    if (await dialogo.confirmar('Terminar sessão?')) {
       auth.logout();
       router.navigate('login');
     }
@@ -101,9 +106,9 @@ export async function render(container) {
 export function avisarMigracao(f) {
   const eur = ((f.total_centimos || 0) / 100).toLocaleString('pt-PT', { minimumFractionDigits: 2 });
   if (f.concluida) {
-    alert(`Correção aplicada: ${f.n} despesa(s) · ${eur} € passaram de "${f.origem}" para "${f.destino}".\nA Análise e o Orçamento já as contam na rúbrica orçamentada.`);
+    dialogo.avisar(`Correção aplicada: ${f.n} despesa(s) · ${eur} € passaram de "${f.origem}" para "${f.destino}".\nA Análise e o Orçamento já as contam na rúbrica orçamentada.`);
   } else {
-    alert(`Não consegui concluir a correção das rúbricas: ${f.motivo || 'motivo desconhecido'}\n` +
+    dialogo.avisar(`Não consegui concluir a correção das rúbricas: ${f.motivo || 'motivo desconhecido'}\n` +
       `Diagnóstico: ${JSON.stringify(f.diagnostico || {})}\nEnvia esta mensagem ao Claude.`);
   }
 }
@@ -187,16 +192,17 @@ async function refreshSaldo(container, naoLidas = 0) {
   // v2.28.34 · "Em atraso" inclui quotas, dívidas antigas, planos e acordos (igual ao quadro por condómino)
   const nAtraso = abertos?.length ? abertos.filter(a => a.totalAtraso > 0).length : atrasos.length;
   const totalAtrasoGeral = abertos?.length ? abertos.reduce((s, a) => s + a.totalAtraso, 0) : totalFalta;
-  const marca = dg.pctAnoDecorrido(year);
-  const orcOk = orcSum && orcSum.estado === 'aprovado' && orcSum.despesas?.orcado > 0;
-  const pctDesp = orcOk ? Math.round(orcSum.despesas.realizado / orcSum.despesas.orcado * 100) : null;
+  // v03.01 · mesma divisão em todo o lado: quotas (do ano e de anos anteriores) | planos e acordos
+  const somaAb = k => (abertos || []).reduce((s, a) => s + (a[k] || 0), 0);
+  const quotasAb = somaAb('quotas') + somaAb('dividas'), planosAb = somaAb('planos') + somaAb('acordo');
+  const partesAtraso = planosAb > 0 ? `quotas ${formatMoney(quotasAb)} + planos ${formatMoney(planosAb)}` : '';
 
   // ── Precisa de atenção
   const itens = [];
   if (atrasos.length) {
     itens.push({ cor: 'red', route: 'admin/avisos', icone: 'alerta',
-      titulo: `${atrasos.length} fraç${atrasos.length > 1 ? 'ões' : 'ão'} em atraso · ${formatMoney(totalFalta)}`,
-      sub: `${atrasos.slice(0, 3).map(a => a.fraction).join(' · ')}${atrasos.length > 3 ? '…' : ''} · enviar aviso` });
+      titulo: `Quotas em atraso · ${formatMoney(totalFalta)}`,
+      sub: `${atrasos.slice(0, 3).map(a => a.fraction).join(' · ')}${atrasos.length > 3 ? '…' : ''} · inclui anos anteriores · enviar aviso` });
   }
   if (comQuota && pagasMes < comQuota && hoje.getDate() <= 8) {
     itens.push({ cor: 'gray', route: 'admin/quotas', icone: 'plano',
@@ -264,8 +270,7 @@ async function refreshSaldo(container, naoLidas = 0) {
     { nome: 'Entradas', cor: dg.COR_ENTRADAS, valores: meses.map(m => m.receitas_centimos) },
     { nome: 'Saídas', cor: dg.COR_SAIDAS, valores: meses.map(m => m.despesas_centimos) },
   ];
-  // v2.28.26 · "Ir para" com os mesmos grupos do menu
-  const grupos = GRUPOS_ADMIN;
+  // v03.01 · "Ir para" removido: repetia o menu (agora lateral no PC e "Mais" no telemóvel)
 
   el.innerHTML = `
     <a class="dh-card dh-saldo" data-route="admin/banco" href="#">
@@ -280,15 +285,12 @@ async function refreshSaldo(container, naoLidas = 0) {
       ${dg.medidor(recVenc, espVenc || 1, 0, { inverso: true })}
     </a>
     <div class="dh-card dh-strip">
-      <a href="#" data-route="admin/em-aberto"><span class="dh-lbl">Em atraso</span>
+      <a href="#" data-route="admin/quotas"><span class="dh-lbl">Em atraso</span>
         <div class="dh-num ${nAtraso ? 'red' : ''}">${nAtraso ? `${nAtraso} fraç${nAtraso > 1 ? 'ões' : 'ão'}` : 'Ninguém'}</div>
-        <div class="dh-mut">${nAtraso ? formatMoney(totalAtrasoGeral) + ' em falta' : 'tudo em dia'}</div></a>
+        <div class="dh-mut">${nAtraso ? formatMoney(totalAtrasoGeral) + ' em falta' + (partesAtraso ? ` · ${partesAtraso}` : '') : 'tudo em dia'}</div></a>
       <a href="#" data-route="admin/quotas"><span class="dh-lbl">${MESES_LONGO[hoje.getMonth()]}</span>
         <div class="dh-num">${pagasMes} / ${comQuota}</div>
         <div class="dh-mut">quotas pagas · prazo dia 8</div></a>
-      <a href="#" data-route="admin/analise"><span class="dh-lbl">Orçamento · despesas</span>
-        <div class="dh-num">${pctDesp !== null ? pctDesp + '%' : '—'}</div>
-        <div class="dh-mut">${pctDesp !== null ? `${dg.eur0(orcSum.despesas.realizado)} de ${dg.eur0(orcSum.despesas.orcado)} · esperado ${marca}%` : 'sem orçamento aprovado'}</div></a>
     </div>
     ${gaugeOrc.cartao(orcSum, orcExec, year, { extra: 'dh-orc' })}
     ${blocoAbertos(abertos)}
@@ -305,15 +307,6 @@ async function refreshSaldo(container, naoLidas = 0) {
     <section class="dh-card dh-aten">
       <span class="dh-lbl">Precisa de atenção</span>
       <div class="ck-alerts">${atencao}</div>
-      <span class="dh-lbl" style="margin-top:6px">Atalhos</span>
-      <div class="dh-atalhos">
-        <button class="btn primary" data-action="registar-pagamento">+ Quota</button>
-        <button class="btn" data-action="nova-despesa">+ Despesa</button>
-        <button class="btn" data-route="admin/recibos">Recibos</button>
-      </div>
-      <span class="dh-lbl" style="margin-top:6px">Ir para</span>
-      ${grupos.map(g => `<div class="dh-ir-g">${g.label}</div>
-      <div class="dh-ir">${g.itens.map(it => { const b = it.route === 'admin/comunicacoes' ? naoLidas : 0; return `<a href="#" data-route="${it.route}"><span>${it.label}</span>${b ? `<span class="b">${b}</span>` : '<span aria-hidden="true">›</span>'}</a>`; }).join('')}</div>`).join('')}
       <div id="ck-portal" class="ck-portal" style="text-align:left">${portalAntes || 'A atualizar o portal dos condóminos…'}</div>
     </section>
   `;
@@ -332,10 +325,6 @@ async function refreshSaldo(container, naoLidas = 0) {
     e.preventDefault();
     modalRP.open({ tenantId: b.dataset.pagar, onSuccess: () => { refreshSaldo(container, naoLidas); resumoPublico.publicarAtual().catch(() => {}); } });
   }));
-  el.querySelector('[data-action="registar-pagamento"]')?.addEventListener('click', () =>
-    modalRP.open({ onSuccess: () => { refreshSaldo(container, naoLidas); resumoPublico.publicarAtual().catch(() => {}); } }));
-  el.querySelector('[data-action="nova-despesa"]')?.addEventListener('click', () =>
-    modalND.open({ onSuccess: () => { refreshSaldo(container, naoLidas); resumoPublico.publicarAtual().catch(() => {}); } }));
 }
 
 /** v2.28.34 · Valores em aberto por condómino (quotas, dívidas antigas, planos, acordos). */
@@ -345,7 +334,7 @@ function blocoAbertos(abertos) {
   const total = comDivida.reduce((s, a) => s + a.totalAtraso, 0);
   const partes = (a) => [
     a.quotas ? `Quotas ${formatMoney(a.quotas)}` : '',
-    a.dividas ? `Dívidas antigas ${formatMoney(a.dividas)}` : '',
+    a.dividas ? `Quotas de anos anteriores ${formatMoney(a.dividas)}` : '',
     a.planos ? `Planos ${formatMoney(a.planos)}` : '',
     a.acordo ? `Acordo ${formatMoney(a.acordo)}` : '',
   ].filter(Boolean).join(' · ');
@@ -358,7 +347,7 @@ function blocoAbertos(abertos) {
         <span class="dh-ab-d">${a.totalAtraso ? partes(a) : 'Sem valores em atraso'}${a.temAcordo ? ` · acordo por pagar ${formatMoney(a.acordoEmFalta)}` : ''}</span>
         <span class="dh-ab-v">${a.totalAtraso ? formatMoney(a.totalAtraso) : '✓'}</span>
       </a>`).join('')}</div>
-    <div class="dh-mut">Toque num condómino para registar um pagamento · <a href="#" data-route="admin/em-aberto">Em aberto ›</a> · <a href="#" data-route="admin/acordos">Acordos ›</a></div>
+    <div class="dh-mut">Toque num condómino para registar um pagamento · <a href="#" data-route="admin/acordos">Acordos ›</a></div>
   </section>`;
 }
 

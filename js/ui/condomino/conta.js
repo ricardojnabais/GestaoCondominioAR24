@@ -14,6 +14,7 @@ import * as condominioInfo from '../../modules/condominio-info.js';
 
 import * as recibosUI from './recibos.js';
 import { formatMoney, currentMonthRef, monthsOfYear } from '../../utils/format.js';
+import * as dialogo from '../dialogo.js';
 
 const MES_NOMES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
 
@@ -84,9 +85,9 @@ export async function render(container) {
             </div>
             <div class="pt-meses">${matriz.map(buildMesCell).join('')}</div>
             <div class="pt-legend">
-              <span><i style="background:#10B981"></i>Paga</span>
-              <span><i style="background:#F59E0B"></i>Por pagar</span>
-              <span><i style="background:#EF4444"></i>Em atraso</span>
+              <span><i style="background:#059669"></i>Paga</span>
+              <span><i style="background:#D97706"></i>Por pagar</span>
+              <span><i style="background:#DC2626"></i>Em atraso</span>
             </div>
             ${totalAtraso > 0 ? `<div class="pt-alert">Tem <strong>${formatMoney(totalAtraso)}</strong> em atraso neste ano.</div>` : ''}
             ${saldo > 0 ? `<div class="pt-txt">Saldo a seu favor: <strong>${formatMoney(saldo)}</strong></div>` : ''}
@@ -138,8 +139,8 @@ export async function render(container) {
     ibanBtn.addEventListener('click', () => {
       const txt = cond.iban.replace(/\s+/g, '');
       const ok = () => { ibanBtn.textContent = 'Copiado ✓'; setTimeout(() => { ibanBtn.textContent = 'Copiar'; }, 1800); };
-      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(txt).then(ok).catch(() => prompt('Copie o IBAN:', cond.iban));
-      else prompt('Copie o IBAN:', cond.iban);
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(txt).then(ok).catch(() => dialogo.pedir('Copie o IBAN:', cond.iban));
+      else dialogo.pedir('Copie o IBAN:', cond.iban);
     });
   }
 }

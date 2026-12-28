@@ -18,6 +18,7 @@ import * as exportReuniao from '../../modules/export-reuniao.js';
 import * as router from '../router.js';
 import { icon } from '../icons.js';
 import { formatMoney } from '../../utils/format.js';
+import * as dialogo from '../dialogo.js';
 
 const M = reuniao.MESES_LBL;
 let state = { ano: reuniao.anoPorDefeito(), dados: null, incluirNomes: false };
@@ -99,7 +100,7 @@ async function exportar() {
   const d = state.dados;
   if (!d) return;
   if (!d.orcamentoSeguinte) {
-    const ok = confirm(`Atenção: ainda não existe orçamento para ${d.anoSeguinte}.\n\nO Excel vai indicar "orçamento em falta" nessa folha.\nQueres exportar mesmo assim?`);
+    const ok = await dialogo.confirmar(`Atenção: ainda não existe orçamento para ${d.anoSeguinte}.\n\nO Excel vai indicar "orçamento em falta" nessa folha.\nQueres exportar mesmo assim?`);
     if (!ok) return;
   }
   const original = btn.textContent;
@@ -109,7 +110,7 @@ async function exportar() {
     btn.textContent = '✓ Descarregado';
     setTimeout(() => { btn.textContent = original; btn.disabled = false; }, 1800);
   } catch (e) {
-    alert('Erro ao gerar o Excel: ' + e.message);
+    await dialogo.avisar('Erro ao gerar o Excel: ' + e.message);
     btn.textContent = original; btn.disabled = false;
   }
 }
@@ -147,7 +148,7 @@ function renderChecklist(d) {
         seg ? `Orçamento ${d.anoSeguinte}: ${seg.estado === 'aprovado' ? 'aprovado' : 'proposta em rascunho'} (v${seg.versao})` : `Orçamento ${d.anoSeguinte}: EM FALTA — criar antes da reunião`, 'admin/orcamento')}
       ${item(at.totalAtraso_centimos === 0,
         at.totalAtraso_centimos === 0 ? 'Sem pagamentos em atraso'
-          : `${at.nFracoesAtraso} fração(ões) com pagamentos em atraso · ${formatMoney(at.totalAtraso_centimos)}`, 'admin/em-aberto')}
+          : `${at.nFracoesAtraso} fração(ões) com pagamentos em atraso · ${formatMoney(at.totalAtraso_centimos)}`, 'admin/quotas')}
     </div>`;
 }
 

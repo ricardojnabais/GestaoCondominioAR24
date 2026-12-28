@@ -115,6 +115,26 @@ async function setDocPublico(col, data) {
   return r;
 }
 
+/**
+ * v03.01 · Admin: grava na cópia do condómino (meta/quotasAAAA_{tenantId}, que só ele e o admin leem)
+ * o resumo dos seus valores em aberto (quotas, dívidas antigas, planos, acordo), para o portal mostrar
+ * exatamente o mesmo que a administração vê. Só escreve se mudou.
+ */
+export async function gravarEmAbertoCondomino(ano, tenantId, emAberto) {
+  const id = idEspelhoQuotas(ano, tenantId);
+  const atual = (await activeStore.getDoc('meta', id)) || { id, tipoDoc: 'espelhoQuotas', ano: String(ano), tenantId, pagamentos: {}, quotaMensal: null };
+  if (JSON.stringify(atual.emAberto?.itens || null) === JSON.stringify(emAberto.itens) && atual.emAberto?.total_centimos === emAberto.total_centimos) return false;
+  await activeStore.setDoc('meta', { ...atual, emAberto: { ...emAberto, atualizadoEm: Date.now() } });
+  return true;
+}
+
+/** v03.01 · Condómino: o seu resumo de valores em aberto publicado pela administração (ou null). */
+export async function lerMeuEmAberto(ano) {
+  const tid = sessaoAtual()?.tenantId;
+  if (!tid) return null;
+  return (await activeStore.getDoc('meta', idEspelhoQuotas(ano, tid)))?.emAberto || null;
+}
+
 /** Escreve (só o que mudou) as cópias por condómino de um ledger de quotas. */
 export async function escreverEspelhosQuotas(ledger) {
   const ano = RE_LEDGER.exec(ledger?.id || '')?.[1];
@@ -126,6 +146,7 @@ export async function escreverEspelhosQuotas(ledger) {
       pagamentos: ledger.pagamentos?.[tid] || {}, quotaMensal: ledger.quotaMensal?.[tid] ?? null };
     const atual = await activeStore.getDoc('meta', doc.id);
     if (atual && JSON.stringify(atual.pagamentos || {}) === JSON.stringify(doc.pagamentos) && (atual.quotaMensal ?? null) === doc.quotaMensal) continue;
+    if (atual?.emAberto) doc.emAberto = atual.emAberto;   // v03.01 · não perder o resumo de valores em aberto
     await activeStore.setDoc('meta', { ...doc, atualizadoEm: Date.now() });
     n++;
   }
@@ -151,7 +172,14 @@ export async function sincronizarPrivacidade() {
   for (const d of await activeStore.listDocs('meta')) {
     if (RE_LEDGER.test(d.id)) espelhos += await escreverEspelhosQuotas(d);
   }
-  return { movidas, espelhos };
+  // v03.01 · RGPD: apagar a coleção 'users' do login antigo (hashes de passwords baseadas no NIF).
+  // O acesso ao portal vive só no Firebase Auth desde a v02.30. Idempotente.
+  let antigos = 0;
+  try {
+    for (const u of await activeStore.listDocs('users')) { await activeStore.deleteDoc('users', u.id); antigos++; }
+    if (antigos) console.log(`[privacidade] ${antigos} registo(s) da coleção 'users' antiga apagado(s).`);
+  } catch (e) { console.warn('[privacidade] users antigos:', e?.message || e); }
+  return { movidas, espelhos, antigos };
 }
 
 // Re-export · API idêntica para os 60+ ficheiros
