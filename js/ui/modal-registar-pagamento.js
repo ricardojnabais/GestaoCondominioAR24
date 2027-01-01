@@ -48,6 +48,8 @@ export async function open(opts = {}) {
   document.body.style.overflow = 'hidden';
 
   bindEvents();
+  modalEl.querySelector('#rp-email-auto')?.addEventListener('change', e => { e.target.dataset.tocado = '1'; });
+  await prepararEmailAuto();
   popularSeletorAno();
   await refreshSaldoCard();
   await refreshAbertos();
@@ -186,6 +188,11 @@ function buildHTML(opts) {
           <div id="rp-aviso" class="dp-aviso" style="display:none"></div>
         </div>
 
+        <label class="checkbox-label rp-email-auto" id="rp-email-wrap" style="display:none">
+          <input type="checkbox" id="rp-email-auto" checked>
+          <span id="rp-email-txt">Enviar email ao condómino ao emitir</span>
+        </label>
+
         <div class="field">
           <label>Descrição (opcional)</label>
           <input type="text" id="rp-descricao" placeholder="(gerada automaticamente se vazio)">
@@ -200,6 +207,23 @@ function buildHTML(opts) {
   `;
 }
 
+// v03.01 · email automático do recibo (só com modelo configurado e condómino com email)
+let templateRecibo = false;   // v03.02 · envio automático ligado em Dados do condomínio
+async function prepararEmailAuto() {
+  try { templateRecibo = !!(await store.getDoc('meta', 'condominio'))?.emailReciboAutomatico; } catch (e) { templateRecibo = false; }
+  atualizarCaixaEmail();
+}
+function atualizarCaixaEmail() {
+  const wrap = modalEl?.querySelector('#rp-email-wrap');
+  if (!wrap) return;
+  const t = tenants.find(x => x.id === modalEl.querySelector('#rp-tenant').value);
+  const email = (t?.email || '').trim();
+  wrap.style.display = templateRecibo && t ? '' : 'none';
+  const cb = modalEl.querySelector('#rp-email-auto');
+  cb.disabled = !email; if (!email) cb.checked = false; else if (cb.dataset.tocado !== '1') cb.checked = true;
+  modalEl.querySelector('#rp-email-txt').textContent = email ? `Enviar email ao condómino ao emitir (${email})` : 'Sem email registado · não é possível enviar';
+}
+
 function bindEvents() {
   modalEl.querySelector('#rp-close').addEventListener('click', close);
   modalEl.querySelector('#rp-cancel').addEventListener('click', close);
@@ -207,6 +231,7 @@ function bindEvents() {
 
   modalEl.querySelector('#rp-tenant').addEventListener('change', async () => {
     mesesQuotaSel = new Set();
+    atualizarCaixaEmail();
     await refreshSaldoCard();
     await refreshAbertos();
     await refreshChips();
@@ -665,10 +690,20 @@ async function submit() {
   if (btn.dataset.aEmitir) return;
   btn.dataset.aEmitir = '1'; btn.disabled = true; btn.textContent = 'A emitir…';
   try {
+    const enviarEmail = !!(templateRecibo && modalEl.querySelector('#rp-email-auto')?.checked);
     const recibo = await receipts.emitir(payload);
     close();
     const tenant = tenants.find(t => t.id === tenantId);
-    await mostrarPosEmissao(recibo, tenant, { saldoUsado, excesso });
+    // v03.01 · email automático (o recibo já está emitido: uma falha aqui não o desfaz)
+    let envio = null;
+    if (enviarEmail) {
+      try {
+        const av = await import('../modules/avisos-atraso.js');
+        const { assunto, corpo } = await textoEmailRecibo(recibo, tenant);
+        envio = { ok: true, para: await av.enviarEmailRecibo(recibo, tenant, assunto, corpo) };
+      } catch (e) { envio = { ok: false, erro: e?.message || String(e) }; }
+    }
+    await mostrarPosEmissao(recibo, tenant, { saldoUsado, excesso, envio });
     if (onSuccessCallback) onSuccessCallback(recibo);
   } catch (e) {
     await dialogo.avisar('Erro: ' + e.message);
@@ -676,23 +711,30 @@ async function submit() {
   }
 }
 
-async function mostrarPosEmissao(recibo, tenant, info) {
+/** v03.02 · assunto e texto do email do recibo (o mesmo para o envio automático e para o botão manual). */
+async function textoEmailRecibo(recibo, tenant) {
   const condominio = await store.getDoc('meta', 'condominio') || {};
   const template = condominio?.templateEmailRecibo || templateEmailDefault();
-
-  // Substituir placeholders
+  const forma = receipts.FORMAS_PAGAMENTO[recibo.formaPagamento] || '';
+  const [y, m, d] = String(recibo.data || '').split('-');
   const corpo = template
+    .replace(/{forma}/g, forma)
     .replace(/{nome}/g, recibo.tenantName || tenant?.name || '')
     .replace(/{fraction}/g, recibo.fraction || tenant?.fraction || '')
     .replace(/{numero}/g, recibo.recibo_numero || '')
     .replace(/{valor}/g, formatMoney(recibo.valor_centimos))
     .replace(/{descricao}/g, recibo.descricao || '')
-    .replace(/{data}/g, recibo.data || '')
+    .replace(/{data}/g, d ? `${d}/${m}/${y}` : '')
     .replace(/{condominio}/g, condominio.nome || 'Condomínio AR24')
     .replace(/{morada}/g, condominio.morada || 'Av. Amália Rodrigues, 24')
     .replace(/{iban}/g, condominio.iban || '— IBAN não definido —')
     .replace(/{email_condominio}/g, condominio.email || '');
   const assunto = `Recibo ${recibo.recibo_numero} · ${condominio.nome || 'Condomínio AR24'}`;
+  return { assunto, corpo };
+}
+
+async function mostrarPosEmissao(recibo, tenant, info) {
+  const { assunto, corpo } = await textoEmailRecibo(recibo, tenant);
   const email = tenant?.email || '';
 
   let extra = '';
@@ -714,10 +756,12 @@ async function mostrarPosEmissao(recibo, tenant, info) {
         </div>
         ${extra}
         <div class="post-info">O recibo já aparece na conta do condómino no portal.</div>
+        ${info.envio?.ok ? `<div class="post-info post-ok">✓ Email enviado para ${escHtml(info.envio.para)}.</div>` : ''}
+        ${info.envio && !info.envio.ok ? `<div class="post-info post-erro">O email não foi enviado: ${escHtml(info.envio.erro)}. Pode usar o botão abaixo.</div>` : ''}
         <div class="post-info" id="pe-nota"></div>
         <div class="post-actions" style="margin-top:18px;display:flex;gap:10px;flex-wrap:wrap">
           <button class="btn" id="pe-pdf">📄 Ver PDF</button>
-          <button class="btn primary" id="pe-email" ${!email ? 'disabled title="O condómino não tem email registado"' : ''}>📧 Enviar por email (com PDF)</button>
+          <button class="btn ${info.envio?.ok ? '' : 'primary'}" id="pe-email" ${!email ? 'disabled title="O condómino não tem email registado"' : ''}>${info.envio?.ok ? '📧 Abrir no meu email (com PDF)' : '📧 Enviar por email (com PDF)'}</button>
           <button class="btn ghost" id="pe-ok">Fechar</button>
         </div>
       </div>
@@ -751,7 +795,8 @@ async function mostrarPosEmissao(recibo, tenant, info) {
 function templateEmailDefault() {
   return `Caro(a) {nome},
 
-Junto envio o recibo n.º {numero}, referente a {descricao}, no valor de {valor}, emitido a {data}.
+Foi emitido o recibo n.º {numero}, referente a {descricao}, no valor de {valor}, emitido a {data}.
+Pode ver e descarregar o recibo em PDF na app do condomínio, em Conta.
 
 Para sua referência:
 • Fração: {fraction}

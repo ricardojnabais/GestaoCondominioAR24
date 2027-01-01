@@ -2,8 +2,15 @@
 
 Cada versão indica se mexeu em **regras** (Firestore), **autenticação** ou **dados pessoais**.
 
-## v03.01 · correção 1/1/2027
-- **A minha conta (portal):** o seletor de ano mostra todos os anos desde 2025 até ao ano atual (antes, depois de escolher 2026 não se voltava a 2027). Só muda `js/ui/condomino/conta.js`; `CACHE_VERSION` 'ar24-v03.01-c1' para os aparelhos atualizarem.
+## v03.03 · 28/12/2026 (teste)
+- **Correção · A minha conta (portal):** o seletor de ano mostra todos os anos desde 2025 (ano anterior ao início da gestão) até ao ano atual. Antes mostrava só o ano escolhido e o anterior: depois de escolher 2026 já não se conseguia voltar a 2027.
+- **Ajuda (assistente sem IA):** página `admin/ajuda` e `condomino/ajuda` com perguntas frequentes por perfil (17 condómino, 12 admin), pesquisa por palavras (sem acentos, plurais) e botão para a página certa. Respostas fixas escritas e revistas — não inventam, sem dados pessoais nem pedidos para fora da app (`js/modules/ajuda.js`, `js/ui/ajuda.js`).
+- Portal: botão "?" ao lado das mensagens em todas as páginas (no PC, na barra de topo); a página Conta passa a ter também o atalho das mensagens. Admin: "Ajuda" no menu.
+- Sem resposta, o condómino pode "Enviar a pergunta à administração": cria uma mensagem do tipo novo `pergunta` (❓), visível em Comunicações (filtro "Pergunta (Ajuda)"). Regras do Firestore sem alterações (o tipo não é validado nas regras).
+
+## v03.02 · 28/12/2026
+- **Email automático do recibo:** ao emitir, a app envia logo ao condómino o email do recibo (texto de "Template de Email para Recibos", novo campo {forma}), sem anexo — o PDF está em Conta, no portal. Usa o modelo EmailJS dos avisos, que passa a receber `assunto` e `mensagem` (o modelo tem de usar {{assunto}} e {{mensagem}}). Liga-se com a caixa "Enviar este email automaticamente" em Dados do condomínio (`meta/condominio.emailReciboAutomatico`). Na janela de pagamento, caixa "Enviar email ao condómino" marcada por defeito. Registo no recibo: `emailEnviadoEm`, `emailEnviadoPara`. Uma falha no envio não desfaz o recibo. Texto padrão deixa de dizer "Junto envio" e indica o PDF no portal.
+- Sem alteração de regras do Firestore.
 
 ## v03.01 · V3 (em teste desde 24/12/2026; produção logo após o fecho de 2026)
 - **Cores (28/12):** um só tom por estado, com texto legível (contraste ≥4,5:1): em dia #047857, pendente #92400E/#D97706, em atraso #B91C1C/#DC2626. Gráficos: entradas #0F8A7A, saídas #C2410C, saldo no azul da app; o vermelho fica só para problemas. Saídas de dinheiro nos movimentos e no banco em laranja-tijolo.

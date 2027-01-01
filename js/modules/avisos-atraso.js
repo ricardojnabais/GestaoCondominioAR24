@@ -92,6 +92,7 @@ export async function enviarAviso(item, operatorName) {
     valor_atraso: item.valorFormatado,
     // v03.01 · texto completo conforme a antiguidade (o modelo do EmailJS pode usar {{mensagem}})
     mensagem: textoAviso(item).mensagem,
+    assunto: textoAviso(item).assunto,
   };
   await window.emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, params);
 
@@ -124,6 +125,28 @@ export async function enviarAviso(item, operatorName) {
   };
   await store.setDoc('avisosAtraso', registo);
   return registo;
+}
+
+/**
+ * v03.02 · Email automático ao emitir um recibo, pelo MESMO modelo EmailJS dos avisos.
+ * O modelo deve usar {{assunto}} no assunto e {{mensagem}} no corpo (os avisos também enviam
+ * estes dois campos). O texto vem de "Template de Email para Recibos" (Dados do condomínio).
+ */
+export async function enviarEmailRecibo(recibo, tenant, assunto, mensagem) {
+  const email = (tenant?.email || '').trim();
+  if (!email) throw new Error('O condómino não tem email registado.');
+  await garantirEmailJS();
+  await window.emailjs.send(EMAILJS_SERVICE_ID, EMAILJS_TEMPLATE_ID, {
+    email_destino: email,
+    nome: recibo.tenantName || tenant?.name || '',
+    fracao: recibo.fraction || tenant?.fraction || '',
+    assunto,
+    mensagem,
+    valor_atraso: '',
+  });
+  const atual = await store.getDoc('receipts', recibo.id);
+  if (atual) await store.setDoc('receipts', { ...atual, emailEnviadoEm: Date.now(), emailEnviadoPara: email });
+  return email;
 }
 
 /** Texto do aviso como fica guardado (o email usa o modelo do EmailJS com os mesmos dados). */

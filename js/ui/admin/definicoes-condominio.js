@@ -92,8 +92,13 @@ export async function render(container) {
           <div class="field" style="margin-top:18px">
             <label>Template de Email para Recibos</label>
             <textarea id="s-email-tpl" rows="9" style="width:100%;font-family:'JetBrains Mono',monospace;font-size:12px;padding:10px;border:1.5px solid var(--border);border-radius:8px;resize:vertical;box-sizing:border-box">${escapeAttr(info.templateEmailRecibo || '')}</textarea>
-            <div class="hint">Variáveis disponíveis: {nome} {fraction} {numero} {valor} {descricao} {data} {condominio} {morada} {iban} {email_condominio}</div>
+            <div class="hint">Variáveis disponíveis: {nome} {fraction} {numero} {valor} {descricao} {data} {forma} {condominio} {morada} {iban} {email_condominio}. Vazio = texto padrão.</div>
           </div>
+
+          <label class="checkbox-label" style="display:flex;gap:8px;align-items:flex-start;margin-top:14px">
+            <input type="checkbox" id="s-email-auto" ${info.emailReciboAutomatico ? 'checked' : ''} style="margin-top:3px">
+            <span><strong>Enviar este email automaticamente ao emitir um recibo</strong><br><span class="hint">Usa o mesmo serviço de email dos avisos de atraso. Sem anexo: o PDF está em Conta, no portal do condómino.</span></span>
+          </label>
 
           <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:14px">
             <button class="btn ghost" id="btn-reset">Repor</button>
@@ -132,7 +137,8 @@ async function save() {
     email: containerRef.querySelector('#s-email').value.trim(),
     iban: ibanNorm,
     telefone: containerRef.querySelector('#s-tel').value.trim(),
-    templateEmailRecibo: containerRef.querySelector('#s-email-tpl').value
+    templateEmailRecibo: containerRef.querySelector('#s-email-tpl').value,
+    emailReciboAutomatico: !!containerRef.querySelector('#s-email-auto')?.checked,
   };
 
   if (!updates.nome || !updates.morada || !updates.nif) {
